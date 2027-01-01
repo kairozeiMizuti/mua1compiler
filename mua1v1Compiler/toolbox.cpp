@@ -374,6 +374,79 @@ std::string branch_condition_to_msa3(branch_condition condition)
     throw std::invalid_argument("無効な分岐条件です。");
 }
 
+// 1演算子分の情報
+// 演算子名と列挙値を1つのテーブルで持つ
+struct math_operator_info
+{
+    // mua1の演算子名
+    const char* name;
+    // 演算子
+    math_operator value;
+};
+
+// 演算子の対応表
+// 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
+static const std::vector<math_operator_info> math_operator_table = {
+    { "+", math_operator::add },
+    { "-", math_operator::sub },
+    { "*", math_operator::mul },
+    { "/", math_operator::div },
+    { "%", math_operator::mod },
+    { "or", math_operator::or_ },
+    { "nor", math_operator::nor },
+    { "xor", math_operator::xor_ },
+    { "xnor", math_operator::xnor },
+    { "and", math_operator::and_ },
+    { "nand", math_operator::nand },
+};
+
+// 文字列を演算子に変換する
+std::optional<math_operator> math_operator_from_string(const std::string& str)
+{
+    for (const auto& info : math_operator_table)
+    {
+        if (str == info.name)
+        {
+            return info.value;
+        }
+    }
+    return std::nullopt;
+}
+
+// 1比較記号分の情報
+// 比較記号名と列挙値を1つのテーブルで持つ
+struct comparison_operator_info
+{
+    // mua1の比較記号名
+    const char* name;
+    // 比較記号
+    comparison_operator value;
+};
+
+// 比較記号の対応表
+// 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
+static const std::vector<comparison_operator_info> comparison_operator_table = {
+    { "==", comparison_operator::equal },
+    { "!=", comparison_operator::not_equal },
+    { ">", comparison_operator::greater },
+    { ">=", comparison_operator::greater_equal },
+    { "<", comparison_operator::less },
+    { "<=", comparison_operator::less_equal },
+};
+
+// 文字列を比較記号に変換する
+std::optional<comparison_operator> comparison_operator_from_string(const std::string& str)
+{
+    for (const auto& info : comparison_operator_table)
+    {
+        if (str == info.name)
+        {
+            return info.value;
+        }
+    }
+    return std::nullopt;
+}
+
 // msa3のオペコードを文字列に変換する
 std::string msa3_opcode_to_string(msa3_opcode opcode)
 {

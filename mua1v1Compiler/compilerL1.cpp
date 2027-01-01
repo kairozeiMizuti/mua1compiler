@@ -27,12 +27,6 @@ static bool token_is(const std::string& token, mnemonic op)
 
 std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_ed_code, std::string& error_mes)
 {
-	// 演算用記号
-	const std::vector<std::string> math_symbol = { "+", "-", "*", "/", "%", "or", "nor", "xor", "xnor", "and", "nand" };
-
-	// 比較用記号
-	const std::vector<std::string> comparison_symbol = { "==", "!=", ">", ">=", "<", "<=" };
-
 	// 変数に使用できない単語
 	const std::vector<std::string> not_var_name = { "if", "jump", "label", "input", "output", "="};
 
@@ -67,21 +61,11 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 			{
 				i += 2;
 				// 変数名同様にラベル名に使用できない単語ならエラー
-				for (int j = 0; j < math_symbol.size(); j++)
+				// 演算子と比較記号はラベル名に使用できない
+				if (math_operator_from_string(lexer_ed_code[i]) || comparison_operator_from_string(lexer_ed_code[i]))
 				{
-					if (lexer_ed_code[i] == math_symbol[j])
-					{
-						error_mes = lexer_ed_code[i] + " はラベル名として使用できません。場所は" + lexer_ed_code[i + 1] + "です。";
-						return {};
-					}
-				}
-				for (int j = 0; j < comparison_symbol.size(); j++)
-				{
-					if (lexer_ed_code[i] == comparison_symbol[j])
-					{
-						error_mes = lexer_ed_code[i] + " はラベル名として使用できません。場所は" + lexer_ed_code[i + 1] + "です。";
-						return {};
-					}
+					error_mes = lexer_ed_code[i] + " はラベル名として使用できません。場所は" + lexer_ed_code[i + 1] + "です。";
+					return {};
 				}
 				for (int j = 0; j < not_var_name.size(); j++)
 				{
@@ -142,19 +126,10 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 				add_var = false;
 			}
 		}
-		for (int j = 0; j < math_symbol.size(); j++)
+		// 演算子と比較記号は変数名にできない
+		if (math_operator_from_string(lexer_ed_code[i]) || comparison_operator_from_string(lexer_ed_code[i]))
 		{
-			if (lexer_ed_code[i] == math_symbol[j])
-			{
-				add_var = false;
-			}
-		}
-		for (int j = 0; j < comparison_symbol.size(); j++)
-		{
-			if (lexer_ed_code[i] == comparison_symbol[j])
-			{
-				add_var = false;
-			}
+			add_var = false;
 		}
 		for (int j = 0; j < not_var_name.size(); j++)
 		{
@@ -324,13 +299,11 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 					}
 					break;
 				}
-				abnormal = true;	// 変数 = 変数or数値 の後に正しい演算記号があるか調べる　なければ次の命令として処理する
-				for (int k = 0; k < math_symbol.size(); k++)
+				abnormal = true;	// 変数 = 変数or数値 の後に正しい演算記号があるか調べる なければ次の命令として処理する
+				// 演算子の対応表にあれば演算記号として認める
+				if (math_operator_from_string(lexer_ed_code[i]))
 				{
-					if (math_symbol[k] == lexer_ed_code[i])
-					{
-						abnormal = false;
-					}
+					abnormal = false;
 				}
 				if (abnormal)
 				{
@@ -343,7 +316,9 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 					i -= 2;
 					break;
 				}
-				const std::string& operation = lexer_ed_code[i];
+				// 演算子を変換する
+				// 直上で演算子の対応表にあることを確認済み
+				const math_operator operation = *math_operator_from_string(lexer_ed_code[i]);
 				if (i + 2 < lexer_ed_code.size())
 				{
 					i += 2;
@@ -412,62 +387,61 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 					error_mes = "変数名が無効です。変数を初期化してから使用してください。場所は" + lexer_ed_code[i + 1] + "です。";
 					return {};
 				}
-				if ("+" == operation)
+				// 演算子ごとの命令の列を作る
+				// 演算用一時変数は2と3を使う
+				switch (operation)
 				{
+				case math_operator::add:
 					complete_assemblyL3.push_back({ "add", one_assemblyL3[0], one_assemblyL3[1], one_assemblyL3[2] });
-				}
-				else if ("-" == operation)
-				{
+					break;
+				case math_operator::sub:
 					complete_assemblyL3.push_back({ "sub", one_assemblyL3[0], one_assemblyL3[1], one_assemblyL3[2] });
-				}
-				else if ("*" == operation)
-				{
+					break;
+				case math_operator::mul:
 					complete_assemblyL3.push_back({ "mul", one_assemblyL3[0], one_assemblyL3[1], one_assemblyL3[2] });
-				}
-				else if ("/" == operation)
-				{
+					break;
+				case math_operator::div:
 					complete_assemblyL3.push_back({ "div", one_assemblyL3[0], one_assemblyL3[1], one_assemblyL3[2] });
-				}
-				else if ("%" == operation)
-				{
+					break;
+				case math_operator::mod:
 					complete_assemblyL3.push_back({ "mod", one_assemblyL3[0], one_assemblyL3[1], one_assemblyL3[2] });
-				}
-				else if ("or" == operation)
-				{
+					break;
+				// a or b は nand で作らないと直接計算できないため nand(a,a) と nand(b,b) で反転して nand に掛ける
+				case math_operator::or_:
 					complete_assemblyL3.push_back({ "nand", "2", one_assemblyL3[1], one_assemblyL3[1] });
 					complete_assemblyL3.push_back({ "nand", "3", one_assemblyL3[2], one_assemblyL3[2] });
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], "2", "3"});
-				}
-				else if ("nor" == operation)
-				{
+					break;
+				// a nor b は a or b の結果を反転する
+				case math_operator::nor:
 					complete_assemblyL3.push_back({ "nand", "2", one_assemblyL3[1], one_assemblyL3[1] });
 					complete_assemblyL3.push_back({ "nand", "3", one_assemblyL3[2], one_assemblyL3[2] });
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], "2", "3" });
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], one_assemblyL3[0], one_assemblyL3[0] });
-				}
-				else if ("xor" == operation)
-				{
+					break;
+				// a xor b は nand を4つ使った回路で実現する
+				case math_operator::xor_:
 					complete_assemblyL3.push_back({ "nand", "2", one_assemblyL3[1], one_assemblyL3[2] });
 					complete_assemblyL3.push_back({ "nand", "3", one_assemblyL3[1], "2"});
 					complete_assemblyL3.push_back({ "nand", "2", one_assemblyL3[2], "2"});
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], "2", "3" });
-				}
-				else if ("xnor" == operation)
-				{
+					break;
+				// a xnor b は a xor b の結果を反転する
+				case math_operator::xnor:
 					complete_assemblyL3.push_back({ "nand", "2", one_assemblyL3[1], one_assemblyL3[2] });
 					complete_assemblyL3.push_back({ "nand", "3", one_assemblyL3[1], "2" });
 					complete_assemblyL3.push_back({ "nand", "2", one_assemblyL3[2], "2" });
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], "2", "3" });
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], one_assemblyL3[0], one_assemblyL3[0] });
-				}
-				else if ("and" == operation)
-				{
+					break;
+				// a and b は nand(a,b) の結果を反転する
+				case math_operator::and_:
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], one_assemblyL3[1], one_assemblyL3[2] });
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], one_assemblyL3[0], one_assemblyL3[0] });
-				}
-				else if ("nand" == operation)
-				{
+					break;
+				case math_operator::nand:
 					complete_assemblyL3.push_back({ "nand", one_assemblyL3[0], one_assemblyL3[1], one_assemblyL3[2] });
+					break;
 				}
 				if (output_port)
 				{
@@ -565,19 +539,19 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 				return {};
 			}
 			abnormal = true;	// 比較対象1の次に正しい比較記号があるか調べる
-			for (int j = 0; j < comparison_symbol.size(); j++)
+			// 比較記号の対応表にあれば比較記号として認める
+			if (comparison_operator_from_string(lexer_ed_code[i]))
 			{
-				if (comparison_symbol[j] == lexer_ed_code[i])
-				{
-					abnormal = false;
-				}
+				abnormal = false;
 			}
 			if (abnormal)
 			{
 				error_mes = lexer_ed_code[i] + " は正しい比較記号ではありません。場所は" + lexer_ed_code[i + 1] + "です。";
 				return {};
 			}
-			const std::string& comparison = lexer_ed_code[i];
+			// 比較記号を変換する
+			// 直上で比較記号の対応表にあることを確認済み
+			const comparison_operator comparison = *comparison_operator_from_string(lexer_ed_code[i]);
 			if (i + 2 < lexer_ed_code.size())
 			{
 				i += 2;
@@ -671,35 +645,35 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 				return {};
 			}
 
-			if ("==" == comparison)
+			// 比較記号ごとの命令の列を作る
+			// 比較は引き算の結果のゼロフラグとキャリーフラグで判定する
+			// a == b は a - b == 0、 a > b は a - b にキャリーがない
+			switch (comparison)
 			{
+			case comparison_operator::equal:
 				complete_assemblyL3.push_back({ "sub", "-1", one_assemblyL3[0], one_assemblyL3[1] });
 				complete_assemblyL3.push_back({ "if", "z", one_assemblyL3[2] });
-			}
-			else if ("!=" == comparison)
-			{
+				break;
+			case comparison_operator::not_equal:
 				complete_assemblyL3.push_back({ "sub", "-1", one_assemblyL3[0], one_assemblyL3[1] });
 				complete_assemblyL3.push_back({ "if", "nz", one_assemblyL3[2] });
-			}
-			else if (">" == comparison)
-			{
+				break;
+			case comparison_operator::greater:
 				complete_assemblyL3.push_back({ "sub", "-1", one_assemblyL3[1], one_assemblyL3[0] });
 				complete_assemblyL3.push_back({ "if", "nc", one_assemblyL3[2] });
-			}
-			else if (">=" == comparison)
-			{
+				break;
+			case comparison_operator::greater_equal:
 				complete_assemblyL3.push_back({ "sub", "-1", one_assemblyL3[0], one_assemblyL3[1] });
 				complete_assemblyL3.push_back({ "if", "c", one_assemblyL3[2] });
-			}
-			else if ("<" == comparison)
-			{
+				break;
+			case comparison_operator::less:
 				complete_assemblyL3.push_back({ "sub", "-1", one_assemblyL3[0], one_assemblyL3[1] });
 				complete_assemblyL3.push_back({ "if", "nc", one_assemblyL3[2] });
-			}
-			else if ("<=" == comparison)
-			{
+				break;
+			case comparison_operator::less_equal:
 				complete_assemblyL3.push_back({ "sub", "-1", one_assemblyL3[1], one_assemblyL3[0] });
 				complete_assemblyL3.push_back({ "if", "c", one_assemblyL3[2] });
+				break;
 			}
 		}
 

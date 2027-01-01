@@ -1,6 +1,6 @@
 // instruction.h : アセンブリ命令の型定義
 //
-// ニーモニック、msa3オペコード、分岐条件の列挙型と
+// ニーモニック、msa3オペコード、分岐条件、mua1の演算子と比較記号の列挙型と
 // 命令を1つのビット列として定義するエンコーディングテーブルをここに置く
 // 命令の本体は文字列のままパイプラインを流れるため、文字列との対応を一元管理する
 
@@ -70,6 +70,36 @@ enum class branch_condition
 	nz,	// ゼロフラグがオフの時
 	c,	// キャリーフラグがオンの時
 	nc,	// キャリーフラグがオフの時
+};
+
+// mua1の演算子
+// 変数に入れる値の式で2つの値をまとめるときに使う
+// orとandと xorは C++ の予約語のためアンダースコア付き
+enum class math_operator
+{
+	add,
+	sub,
+	mul,
+	div,
+	mod,
+	or_,
+	nor,
+	xor_,
+	xnor,
+	and_,
+	nand,
+};
+
+// mua1の比較記号
+// if命令の条件式で2つの値を比べるときに使う
+enum class comparison_operator
+{
+	equal,
+	not_equal,
+	greater,
+	greater_equal,
+	less,
+	less_equal,
 };
 
 // 命令のオペランドの役割
@@ -156,6 +186,12 @@ std::optional<branch_condition> branch_condition_from_string(const std::string& 
 
 // 分岐条件をmsa3の2番目のオペランドの値に変換する
 std::string branch_condition_to_msa3(branch_condition condition);
+
+// 文字列を演算子に変換する。無効な文字列なら std::nullopt
+std::optional<math_operator> math_operator_from_string(const std::string& str);
+
+// 文字列を比較記号に変換する。無効な文字列なら std::nullopt
+std::optional<comparison_operator> comparison_operator_from_string(const std::string& str);
 
 // msa3のオペコードを文字列に変換する
 std::string msa3_opcode_to_string(msa3_opcode opcode);
