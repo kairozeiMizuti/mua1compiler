@@ -18,30 +18,40 @@
 #include <commdlg.h>
 
 // CSVファイル読み込み
-bool readCSV(std::vector<std::string>& data)
+// 引数のパスが空ならファイル選択ダイアログを使う
+bool readCSV(std::vector<std::string>& data, const std::filesystem::path& input_path)
 {
-    wchar_t filename[MAX_PATH] = L"msa3_program.csv";
-
-    OPENFILENAMEW dialog{};
-    dialog.lStructSize = sizeof(dialog);
-    dialog.lpstrFile = filename;
-    dialog.nMaxFile = MAX_PATH;
-    dialog.lpstrFilter = L"CSVファイル (*.csv)\0*.csv\0";
-    dialog.Flags = OFN_FILEMUSTEXIST;
-
-    // ファイル選択
-    if (!GetOpenFileNameW(&dialog))
-    {
-        if (CommDlgExtendedError() != 0)
-        {
-            throw std::runtime_error("ファイルの選択に失敗しました。");
-        }
-        return false;
-    }
-
-    // ファイルを開く
     std::ifstream file;
-    file.open(filename);
+
+    if (input_path.empty())
+    {
+        wchar_t filename[MAX_PATH] = L"msa3_program.csv";
+
+        OPENFILENAMEW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        dialog.lpstrFile = filename;
+        dialog.nMaxFile = MAX_PATH;
+        dialog.lpstrFilter = L"CSVファイル (*.csv)\0*.csv\0";
+        dialog.Flags = OFN_FILEMUSTEXIST;
+
+        // ファイル選択
+        if (!GetOpenFileNameW(&dialog))
+        {
+            if (CommDlgExtendedError() != 0)
+            {
+                throw std::runtime_error("ファイルの選択に失敗しました。");
+            }
+            return false;
+        }
+
+        // ファイルを開く
+        file.open(filename);
+    }
+    else
+    {
+        // ファイルを開く
+        file.open(input_path);
+    }
 
     if (!file.is_open())
     {
@@ -64,27 +74,37 @@ bool readCSV(std::vector<std::string>& data)
 
 
 // CSVファイル書き込み
-void writeCSV(const std::vector<std::string>& data)
+// 引数のパスが空なら保存先選択ダイアログを使う
+void writeCSV(const std::vector<std::string>& data, const std::filesystem::path& output_path)
 {
-    wchar_t filename[MAX_PATH] = L"romcode.mcfunction";
-
-    OPENFILENAMEW dialog{};
-    dialog.lStructSize = sizeof(dialog);
-    dialog.lpstrFile = filename;
-    dialog.nMaxFile = MAX_PATH;
-    dialog.lpstrFilter = L"mcfunctionファイル (*.mcfunction)\0*.mcfunction\0";
-    dialog.lpstrDefExt = L"mcfunction";
-    dialog.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
-
-    // 保存先選択
-    if (!GetSaveFileNameW(&dialog))
-    {
-        return;
-    }
-
-    // ファイルを開く
     std::ofstream file;
-    file.open(filename);
+
+    if (output_path.empty())
+    {
+        wchar_t filename[MAX_PATH] = L"romcode.mcfunction";
+
+        OPENFILENAMEW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        dialog.lpstrFile = filename;
+        dialog.nMaxFile = MAX_PATH;
+        dialog.lpstrFilter = L"mcfunctionファイル (*.mcfunction)\0*.mcfunction\0";
+        dialog.lpstrDefExt = L"mcfunction";
+        dialog.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
+
+        // 保存先選択
+        if (!GetSaveFileNameW(&dialog))
+        {
+            return;
+        }
+
+        // ファイルを開く
+        file.open(filename);
+    }
+    else
+    {
+        // ファイルを開く
+        file.open(output_path);
+    }
 
     if (!file.is_open())
     {
@@ -265,11 +285,27 @@ std::string item_in_barrel(std::string signal_power)
 
 
 // メイン処理
-int main() try
+int main(int argc, char* argv[]) try
 {
+    // 引数: 入力ファイル.csv 出力ファイル.mcfunction
+    // 引数なしならファイル選択ダイアログを使う
+    std::filesystem::path input_path;
+    std::filesystem::path output_path;
+    if (0 < argc)
+    {
+        // CLIモードでは入出力パスを必ず明示する
+        if (3 != argc)
+        {
+            std::cerr << "使い方: CREDJXXXVII_to_mcfunction.exe 入力ファイル.csv 出力ファイル.mcfunction\n";
+            return 1;
+        }
+        input_path = argv[1];
+        output_path = argv[2];
+    }
+
     // CSV読み込み
     std::vector<std::string> input_data;
-    if (!readCSV(input_data))
+    if (!readCSV(input_data, input_path))
     {
         return 0;
     }
@@ -412,8 +448,8 @@ int main() try
     }
 
 
-    // CSV保存
-    writeCSV(output_data);
+    // 出力保存
+    writeCSV(output_data, output_path);
 
     return 0;
 }
