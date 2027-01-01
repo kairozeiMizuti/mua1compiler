@@ -130,19 +130,28 @@ void writeCSV(const std::vector<std::string>& data, const std::filesystem::path&
 int main(int argc, char* argv[]) try
 {
     // 引数: 入力ファイル.txt 出力ファイル.csv
-    // 引数なしならファイル選択ダイアログを使う
+    // 引数がなければ入力も出力もファイル選択ダイアログを使う
     std::filesystem::path input_path;
     std::filesystem::path output_path;
-    if (0 < argc)
+
+    // 位置引数を集める
+    std::vector<std::string> positional;
+    for (int i = 1; i < argc; i++)
     {
-        // CLIモードでは入出力パスを必ず明示する
-        if (3 != argc)
+        positional.push_back(argv[i]);
+    }
+
+    // 位置引数があるならCLIモードで入出力パスを使う
+    // 位置引数がなければ入出力パスが空のままになりファイル選択ダイアログになる
+    if (0 < positional.size())
+    {
+        if (2 != positional.size())
         {
             std::cerr << "使い方: mua1v1Compiler.exe 入力ファイル.txt 出力ファイル.csv\n";
             return 1;
         }
-        input_path = argv[1];
-        output_path = argv[2];
+        input_path = positional[0];
+        output_path = positional[1];
     }
 
     // エラーメッセージを入れる
