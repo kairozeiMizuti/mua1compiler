@@ -148,6 +148,8 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 			{
 				if (before_msa3[i][2] == label_ROMaddress_list[j].label)
 				{
+					// if命令の2つ手前にあるジャンプアドレス用即値命令にアドレスを入れる
+					// jump命令は1つ手前にあるジャンプアドレス用即値命令にアドレスを入れる
 					const int address = label_ROMaddress_list[j].ROMaddress;
 					const int imm = i - ("8" == before_msa3[i][1] ? 1 : 2);
 					if (imm < 0 || "8" != before_msa3[imm][0] || "15" != before_msa3[imm][1] ||
@@ -156,7 +158,7 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 						throw std::invalid_argument("ジャンプ先のアドレスまたはアドレスの読み込み命令が無効です。");
 					}
 					before_msa3[i][2] = std::to_string(address / 256);
-					before_msa3[i][3] = "15";
+					before_msa3[i][3] = "15";	// ジャンプアドレス用のレジスタには15番地を使用
 					before_msa3[imm][2] = std::to_string(address / 16 % 16);
 					before_msa3[imm][3] = std::to_string(address % 16);
 					break;
