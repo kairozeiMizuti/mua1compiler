@@ -3,6 +3,7 @@
 
 #include <string>
 #include <stdexcept>
+#include <map>
 
 #include "Header.h"
 
@@ -90,4 +91,134 @@ std::string four_bit_DEC_to_HEX(std::string dec)
         return "F";
     }
     throw std::invalid_argument("4ビットの10進数として無効な値です。対象の値は " + dec + " です。");
+}
+
+// 文字列をニーモニックに変換する
+std::optional<mnemonic> mnemonic_from_string(const std::string& str)
+{
+    // ニーモニックと文字列の対応表
+    static const std::map<std::string, mnemonic> mnemonic_table = {
+        { "add", mnemonic::add },
+        { "nand", mnemonic::nand },
+        { "sub", mnemonic::sub },
+        { "mul", mnemonic::mul },
+        { "div", mnemonic::div },
+        { "mod", mnemonic::mod },
+        { "inc", mnemonic::inc },
+        { "dec", mnemonic::dec },
+        { "imm", mnemonic::imm },
+        { "mem_load", mnemonic::mem_load },
+        { "mem_store", mnemonic::mem_store },
+        { "sto_load", mnemonic::sto_load },
+        { "sto_store", mnemonic::sto_store },
+        { "input", mnemonic::input },
+        { "output", mnemonic::output },
+        { "halt", mnemonic::halt },
+        { "if", mnemonic::if_ },
+        { "jump", mnemonic::jump },
+        { "label", mnemonic::label },
+        { "dummy", mnemonic::dummy },
+    };
+    auto it = mnemonic_table.find(str);
+    if (mnemonic_table.end() == it)
+    {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+// ニーモニックを文字列に変換する
+std::string mnemonic_to_string(mnemonic op)
+{
+    switch (op)
+    {
+    case mnemonic::add:
+        return "add";
+    case mnemonic::nand:
+        return "nand";
+    case mnemonic::sub:
+        return "sub";
+    case mnemonic::mul:
+        return "mul";
+    case mnemonic::div:
+        return "div";
+    case mnemonic::mod:
+        return "mod";
+    case mnemonic::inc:
+        return "inc";
+    case mnemonic::dec:
+        return "dec";
+    case mnemonic::imm:
+        return "imm";
+    case mnemonic::mem_load:
+        return "mem_load";
+    case mnemonic::mem_store:
+        return "mem_store";
+    case mnemonic::sto_load:
+        return "sto_load";
+    case mnemonic::sto_store:
+        return "sto_store";
+    case mnemonic::input:
+        return "input";
+    case mnemonic::output:
+        return "output";
+    case mnemonic::halt:
+        return "halt";
+    case mnemonic::if_:
+        return "if";
+    case mnemonic::jump:
+        return "jump";
+    case mnemonic::label:
+        return "label";
+    case mnemonic::dummy:
+        return "dummy";
+    }
+    // 網羅していないニーモニックは到達しない
+    throw std::invalid_argument("無効なニーモニックです。");
+}
+
+// 文字列を分岐条件に変換する
+std::optional<branch_condition> branch_condition_from_string(const std::string& str)
+{
+    if ("z" == str)
+    {
+        return branch_condition::z;
+    }
+    if ("nz" == str)
+    {
+        return branch_condition::nz;
+    }
+    if ("c" == str)
+    {
+        return branch_condition::c;
+    }
+    if ("nc" == str)
+    {
+        return branch_condition::nc;
+    }
+    return std::nullopt;
+}
+
+// 分岐条件をmsa3の2番目のオペランドの値に変換する
+std::string branch_condition_to_msa3(branch_condition condition)
+{
+    switch (condition)
+    {
+    case branch_condition::z:
+        return "4";    // ゼロフラグがオンの時
+    case branch_condition::c:
+        return "5";    // キャリーフラグがオンの時
+    case branch_condition::nz:
+        return "6";    // ゼロフラグがオフの時
+    case branch_condition::nc:
+        return "7";    // キャリーフラグがオフの時
+    }
+    // 網羅していない分岐条件は到達しない
+    throw std::invalid_argument("無効な分岐条件です。");
+}
+
+// msa3のオペコードを文字列に変換する
+std::string msa3_opcode_to_string(msa3_opcode opcode)
+{
+    return std::to_string(static_cast<int>(opcode));
 }

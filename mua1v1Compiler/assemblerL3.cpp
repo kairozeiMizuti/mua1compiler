@@ -45,18 +45,77 @@ struct frequently_used_registers
 	std::vector<int> register_match_count = {};
 };
 
+// オペランドの1番目を読み出しレジスタとして使う命令
+static bool uses_first_read_operand(mnemonic op)
+{
+	return mnemonic::mem_store == op || mnemonic::sto_store == op;
+}
+
+// オペランドの1番目を書き込みレジスタとして使う命令
+static bool uses_first_write_operand(mnemonic op)
+{
+	switch (op)
+	{
+	case mnemonic::add:
+	case mnemonic::nand:
+	case mnemonic::sub:
+	case mnemonic::mul:
+	case mnemonic::div:
+	case mnemonic::mod:
+	case mnemonic::inc:
+	case mnemonic::dec:
+	case mnemonic::imm:
+	case mnemonic::mem_load:
+	case mnemonic::input:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// オペランドの2番目を読み出しレジスタとして使う命令
+static bool uses_second_read_operand(mnemonic op)
+{
+	switch (op)
+	{
+	case mnemonic::add:
+	case mnemonic::nand:
+	case mnemonic::sub:
+	case mnemonic::mul:
+	case mnemonic::div:
+	case mnemonic::mod:
+	case mnemonic::inc:
+	case mnemonic::dec:
+	case mnemonic::mem_load:
+	case mnemonic::mem_store:
+	case mnemonic::sto_load:
+	case mnemonic::output:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// オペランドの3番目を書き込みレジスタとして使う命令
+static bool uses_third_write_operand(mnemonic op)
+{
+	switch (op)
+	{
+	case mnemonic::add:
+	case mnemonic::nand:
+	case mnemonic::sub:
+	case mnemonic::mul:
+	case mnemonic::div:
+	case mnemonic::mod:
+		return true;
+	default:
+		return false;
+	}
+}
+
 // ブロック内のレジスタ割り当てを決定する
 void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double last_variable_maintain)
 {
-	// オペランドの1番目が読み出しレジスタのニーモニック
-	const std::vector<std::string> first_read_operand_mnemonic = { "mem_store", "sto_store" };
-	// オペランドの1番目が書き込みレジスタのニーモニック
-	const std::vector<std::string> first_write_operand_mnemonic = { "add", "nand", "sub", "mul", "div", "mod", "inc", "dec", "imm", "mem_load", "input" };
-	// オペランドの2番目が読み出しレジスタのニーモニック
-	const std::vector<std::string> second_read_operand_mnemonic = { "add", "nand", "sub", "mul", "div", "mod", "inc", "dec", "mem_load", "mem_store", "sto_load", "output" };
-	// オペランドの3番目が読み出しレジスタのニーモニック
-	const std::vector<std::string> third_write_operand_mnemonic = { "add", "nand", "sub", "mul", "div", "mod" };
-
 	// 1命令ずつ順番に命令とレジスタを見ていく
 
 	for (int i = 0; i < asmL2_block.instruction.size(); i++)
@@ -68,48 +127,40 @@ void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double
 		// 命令実行後のレジスタに必要な変数
 		std::vector<std::string> after_required_variable = {};
 
-		for (int j = 0; j < first_write_operand_mnemonic.size(); j++)
+		// 命令の本体をニーモニックに変換する
+		// 無効な命令は check_instruction_size で既に弾かれている
+		const std::optional<mnemonic> op = mnemonic_from_string(asmL2_block.instruction[i].instruction[0]);
+
+		// オペランドの1番目を書き込みレジスタとして使う命令
+		if (op && uses_first_write_operand(*op))
 		{
-			if (asmL2_block.instruction[i].instruction[0] == first_write_operand_mnemonic[j])
+			if ("-1" != asmL2_block.instruction[i].instruction[1])
 			{
-				if ("-1" != asmL2_block.instruction[i].instruction[1])
-				{
-					after_required_variable.push_back(asmL2_block.instruction[i].instruction[1]);
-				}
-				break;
+				after_required_variable.push_back(asmL2_block.instruction[i].instruction[1]);
 			}
 		}
-		for (int j = 0; j < first_read_operand_mnemonic.size(); j++)
+		// オペランドの1番目を読み出しレジスタとして使う命令
+		if (op && uses_first_read_operand(*op))
 		{
-			if (asmL2_block.instruction[i].instruction[0] == first_read_operand_mnemonic[j])
+			if ("-1" != asmL2_block.instruction[i].instruction[1])
 			{
-				if ("-1" != asmL2_block.instruction[i].instruction[1])
-				{
-					before_required_variable.push_back(asmL2_block.instruction[i].instruction[1]);
-				}
-				break;
+				before_required_variable.push_back(asmL2_block.instruction[i].instruction[1]);
 			}
 		}
-		for (int j = 0; j < second_read_operand_mnemonic.size(); j++)
+		// オペランドの2番目を読み出しレジスタとして使う命令
+		if (op && uses_second_read_operand(*op))
 		{
-			if (asmL2_block.instruction[i].instruction[0] == second_read_operand_mnemonic[j])
+			if ("-1" != asmL2_block.instruction[i].instruction[2])
 			{
-				if ("-1" != asmL2_block.instruction[i].instruction[2])
-				{
-					before_required_variable.push_back(asmL2_block.instruction[i].instruction[2]);
-				}
-				break;
+				before_required_variable.push_back(asmL2_block.instruction[i].instruction[2]);
 			}
 		}
-		for (int j = 0; j < third_write_operand_mnemonic.size(); j++)
+		// オペランドの3番目を書き込みレジスタとして使う命令
+		if (op && uses_third_write_operand(*op))
 		{
-			if (asmL2_block.instruction[i].instruction[0] == third_write_operand_mnemonic[j])
+			if ("-1" != asmL2_block.instruction[i].instruction[3])
 			{
-				if ("-1" != asmL2_block.instruction[i].instruction[3])
-				{
-					before_required_variable.push_back(asmL2_block.instruction[i].instruction[3]);
-				}
-				break;
+				before_required_variable.push_back(asmL2_block.instruction[i].instruction[3]);
 			}
 		}
 
@@ -140,37 +191,28 @@ void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double
 			// 命令で使用する変数
 			std::vector<std::string> use_variable = {};
 
-			for (int k = 0; k < first_write_operand_mnemonic.size(); k++)
+			// 命令の本体をニーモニックに変換する
+			const std::optional<mnemonic> op = mnemonic_from_string(asmL2_block.instruction[j].instruction[0]);
+
+			// オペランドの1番目を書き込みレジスタとして使う命令
+			if (op && uses_first_write_operand(*op))
 			{
-				if (asmL2_block.instruction[j].instruction[0] == first_write_operand_mnemonic[k])
-				{
-					use_variable.push_back(asmL2_block.instruction[j].instruction[1]);
-					break;
-				}
-			}			
-			for (int k = 0; k < first_read_operand_mnemonic.size(); k++)
-			{
-				if (asmL2_block.instruction[j].instruction[0] == first_read_operand_mnemonic[k])
-				{
-					use_variable.push_back(asmL2_block.instruction[j].instruction[1]);
-					break;
-				}
+				use_variable.push_back(asmL2_block.instruction[j].instruction[1]);
 			}
-			for (int k = 0; k < second_read_operand_mnemonic.size(); k++)
+			// オペランドの1番目を読み出しレジスタとして使う命令
+			if (op && uses_first_read_operand(*op))
 			{
-				if (asmL2_block.instruction[j].instruction[0] == second_read_operand_mnemonic[k])
-				{
-					use_variable.push_back(asmL2_block.instruction[j].instruction[2]);
-					break;
-				}
+				use_variable.push_back(asmL2_block.instruction[j].instruction[1]);
 			}
-			for (int k = 0; k < third_write_operand_mnemonic.size(); k++)
+			// オペランドの2番目を読み出しレジスタとして使う命令
+			if (op && uses_second_read_operand(*op))
 			{
-				if (asmL2_block.instruction[j].instruction[0] == third_write_operand_mnemonic[k])
-				{
-					use_variable.push_back(asmL2_block.instruction[j].instruction[3]);
-					break;
-				}
+				use_variable.push_back(asmL2_block.instruction[j].instruction[2]);
+			}
+			// オペランドの3番目を書き込みレジスタとして使う命令
+			if (op && uses_third_write_operand(*op))
+			{
+				use_variable.push_back(asmL2_block.instruction[j].instruction[3]);
 			}
 
 			// 今のレジスタと一致している場所があれば優先数値を更新する
@@ -291,7 +333,9 @@ std::vector<std::vector<std::vector<std::string>>> assemblerL3(std::vector<std::
 	for (int i = 0; i < assemblyL2.size(); i++)
 	{
 		check_instruction_size(assemblyL2[i]);
-		if ("if" == assemblyL2[i][0] || "jump" == assemblyL2[i][0])
+		// 命令の本体をニーモニックに変換する
+		const std::optional<mnemonic> op = mnemonic_from_string(assemblyL2[i][0]);
+		if (op && (mnemonic::if_ == *op || mnemonic::jump == *op))
 		{
 			asmL2_block.instruction.push_back(inst_info{ assemblyL2[i], { "", "", "" , "" , "" , "" , "" , "" , "" , "" , "" , "" , "" , "" }, { "", "", "" , "" , "" , "" , "" , "" , "" , "" , "" , "" , "" , "" } });
 			asmL2_block.label = now_block_label;
@@ -299,7 +343,7 @@ std::vector<std::vector<std::vector<std::string>>> assemblerL3(std::vector<std::
 			asmL2_block = {};
 			now_block_label = -1;
 		}
-		else if ("label" == assemblyL2[i][0])
+		else if (op && mnemonic::label == *op)
 		{
 			if (0 != asmL2_block.instruction.size())
 			{
@@ -327,18 +371,22 @@ std::vector<std::vector<std::vector<std::string>>> assemblerL3(std::vector<std::
 	// 自分のブロックからどのブロックに移動する可能性があるか調べる
 	for (int i = 0; i < asmL2_block_list.size(); i++)
 	{
+		// 今のブロックの最後の命令のニーモニック
+		const std::optional<mnemonic> last_op = mnemonic_from_string(asmL2_block_list[i].instruction.back().instruction[0]);
+
 		// 最初に入れる自分の次のブロック番号(次のブロックが存在しない場合は-1)
 		int next_block_num = -1;
-		if (i < asmL2_block_list.size() - 1 && "jump" != asmL2_block_list[i].instruction.back().instruction[0])
+		if (i < asmL2_block_list.size() - 1 && !(last_op && mnemonic::jump == *last_op))
 		{
 			asmL2_block_list[i].out_block_num.push_back(i + 1);
 			next_block_num = i + 1;
 		}
-		if ("if" == asmL2_block_list[i].instruction.back().instruction[0])
+		if (last_op && mnemonic::if_ == *last_op)
 		{
 			for (int j = 0; j < asmL2_block_list.size(); j++)
 			{
-				if ("label" == asmL2_block_list[j].instruction[0].instruction[0] && 
+				const std::optional<mnemonic> target_op = mnemonic_from_string(asmL2_block_list[j].instruction[0].instruction[0]);
+				if (target_op && mnemonic::label == *target_op &&
 					asmL2_block_list[i].instruction.back().instruction[2] == asmL2_block_list[j].instruction[0].instruction[1] &&
 					next_block_num != j)
 				{
@@ -346,11 +394,12 @@ std::vector<std::vector<std::vector<std::string>>> assemblerL3(std::vector<std::
 				}
 			}
 		}
-		else if ("jump" == asmL2_block_list[i].instruction.back().instruction[0])
+		else if (last_op && mnemonic::jump == *last_op)
 		{
 			for (int j = 0; j < asmL2_block_list.size(); j++)
 			{
-				if ("label" == asmL2_block_list[j].instruction[0].instruction[0] &&
+				const std::optional<mnemonic> target_op = mnemonic_from_string(asmL2_block_list[j].instruction[0].instruction[0]);
+				if (target_op && mnemonic::label == *target_op &&
 					asmL2_block_list[i].instruction.back().instruction[1] == asmL2_block_list[j].instruction[0].instruction[1] &&
 					next_block_num != j)
 				{

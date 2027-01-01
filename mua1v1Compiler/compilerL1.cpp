@@ -19,6 +19,12 @@ struct reference_table
 	int after_number = 0;
 };
 
+// トークンが指定のニーモニックか調べる
+static bool token_is(const std::string& token, mnemonic op)
+{
+	return mnemonic_from_string(token) == op;
+}
+
 std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_ed_code, std::string& error_mes)
 {
 	// 演算用記号
@@ -55,7 +61,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 
 	for (int i = 0; i < lexer_ed_code.size(); i += 2)
 	{
-		if ("label" == lexer_ed_code[i])
+		if (token_is(lexer_ed_code[i], mnemonic::label))
 		{
 			if (i + 2 < lexer_ed_code.size())
 			{
@@ -176,19 +182,19 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 
 		// 変数に何かを入れる場合
 
-		for (std::size_t j = 0; "output" == lexer_ed_code[i] || j < variable_list.size(); j++)
+		for (std::size_t j = 0; token_is(lexer_ed_code[i], mnemonic::output) || j < variable_list.size(); j++)
 		{
-			if ("output" == lexer_ed_code[i] || lexer_ed_code[i] == variable_list[j].code_name)
+			if (token_is(lexer_ed_code[i], mnemonic::output) || lexer_ed_code[i] == variable_list[j].code_name)
 			{
 				// 保存先がアウトプットポート
 				bool output_port = false;
 				// アウトプットポート番号
 				std::string output_port_num = "";
-				if ("output" != lexer_ed_code[i])
+				if (!token_is(lexer_ed_code[i], mnemonic::output))
 				{
 					one_assemblyL3.push_back(std::to_string(variable_list[j].after_number));
 				}
-				else if ("output" == lexer_ed_code[i])
+				else if (token_is(lexer_ed_code[i], mnemonic::output))
 				{
 					if (i + 2 < lexer_ed_code.size())
 					{
@@ -265,7 +271,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 					one_assemblyL3.push_back("0");
 					abnormal = false;
 				}
-				if ("input" == lexer_ed_code[i])
+				if (token_is(lexer_ed_code[i], mnemonic::input))
 				{
 					if (i + 2 < lexer_ed_code.size())
 					{
@@ -373,7 +379,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 					one_assemblyL3.push_back("1");
 					abnormal = false;
 				}
-				if ("input" == lexer_ed_code[i])
+				if (token_is(lexer_ed_code[i], mnemonic::input))
 				{
 					if (i + 2 < lexer_ed_code.size())
 					{
@@ -473,13 +479,13 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 		
 		// ifの場合
 
-		if (one_assemblyL3.empty() && "if" != lexer_ed_code[i] && "jump" != lexer_ed_code[i] && "label" != lexer_ed_code[i])
+		if (one_assemblyL3.empty() && !token_is(lexer_ed_code[i], mnemonic::if_) && !token_is(lexer_ed_code[i], mnemonic::jump) && !token_is(lexer_ed_code[i], mnemonic::label))
 		{
 			error_mes = "トークン " + lexer_ed_code[i] + " は無効です。場所は " + lexer_ed_code[i + 1] + "です。";
 			return {};
 		}
 
-		if ("if" == lexer_ed_code[i])
+		if (token_is(lexer_ed_code[i], mnemonic::if_))
 		{
 			if (i + 2 < lexer_ed_code.size())
 			{
@@ -516,7 +522,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 				one_assemblyL3.push_back("0");
 				abnormal = false;
 			}
-			if ("input" == lexer_ed_code[i])
+			if (token_is(lexer_ed_code[i], mnemonic::input))
 			{
 				if (i + 2 < lexer_ed_code.size())
 				{
@@ -607,7 +613,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 				one_assemblyL3.push_back("1");
 				abnormal = false;
 			}
-			if ("input" == lexer_ed_code[i])
+			if (token_is(lexer_ed_code[i], mnemonic::input))
 			{
 				if (i + 2 < lexer_ed_code.size())
 				{
@@ -699,7 +705,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 
 		// jumpの場合
 
-		if ("jump" == lexer_ed_code[i])
+		if (token_is(lexer_ed_code[i], mnemonic::jump))
 		{
 			if (i + 2 < lexer_ed_code.size())
 			{
@@ -730,7 +736,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 
 		// labelはラベル番号に変換する
 
-		if ("label" == lexer_ed_code[i])
+		if (token_is(lexer_ed_code[i], mnemonic::label))
 		{
 			if (i + 2 < lexer_ed_code.size())
 			{
