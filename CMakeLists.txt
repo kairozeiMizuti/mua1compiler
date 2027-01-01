@@ -21,7 +21,11 @@ add_executable(CREDJXXXVII_to_mcfunction
     CREDJXXXVII_to_mcfunction/CREDJXXXVII_to_mcfunction.cpp
 )
 
-foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction)
+add_executable(golden_test
+    tests/golden_test.cpp
+)
+
+foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction golden_test)
     target_compile_features(${target} PRIVATE cxx_std_17)
 
     if(MSVC)
@@ -36,3 +40,7 @@ foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction)
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
 endforeach()
+
+enable_testing()
+add_test(NAME golden_test COMMAND golden_test)
+
