@@ -1,0 +1,4 @@
+build/
+*.exe
+*.pdb
+error_log.txt

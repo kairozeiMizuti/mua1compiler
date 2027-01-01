@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(mua1compiler
+    VERSION 0.1.0
+    DESCRIPTION "mua1 language compiler and CREDJXXXVII ROM tools"
+    LANGUAGES CXX
+)
+
+add_executable(mua1v1Compiler
+    mua1v1Compiler/mua1Compiler.cpp
+    mua1v1Compiler/lexer.cpp
+    mua1v1Compiler/compilerL1.cpp
+    mua1v1Compiler/assemblerL3.cpp
+    mua1v1Compiler/assemblerL2.cpp
+    mua1v1Compiler/assemblerL1.cpp
+    mua1v1Compiler/msa3_to_CREDJXXXVII.cpp
+    mua1v1Compiler/toolbox.cpp
+)
+
+add_executable(CREDJXXXVII_to_mcfunction
+    CREDJXXXVII_to_mcfunction/CREDJXXXVII_to_mcfunction.cpp
+)
+
+foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction)
+    target_compile_features(${target} PRIVATE cxx_std_17)
+
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /utf-8)
+    endif()
+
+    if(WIN32)
+        target_link_libraries(${target} PRIVATE comdlg32)
+    endif()
+
+    set_target_properties(${target} PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+endforeach()
