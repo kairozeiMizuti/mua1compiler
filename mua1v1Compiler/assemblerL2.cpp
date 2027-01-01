@@ -24,58 +24,6 @@ static std::string register_number(const std::vector<std::string>& registers, co
 	return std::to_string(std::distance(registers.begin(), reg));
 }
 
-// オペランドの場所とレジスタ番号変換の有無
-struct operand_slot
-{
-	// オペランドの場所
-	int position;
-	// レジスタ番号変換を適用するかどうか
-	bool convert;
-};
-
-// ニーモニックごとにレジスタ番号変換を適用するオペランドの場所を返す
-static std::vector<operand_slot> operand_slots(mnemonic op)
-{
-	switch (op)
-	{
-	// 1番目から3番目までのオペランドがすべてレジスタの命令
-	case mnemonic::add:
-	case mnemonic::nand:
-	case mnemonic::sub:
-	case mnemonic::mul:
-	case mnemonic::div:
-	case mnemonic::mod:
-		return { { 1, true }, { 2, true }, { 3, true } };
-	// 1番目と2番目のオペランドがレジスタの命令
-	case mnemonic::inc:
-	case mnemonic::dec:
-		return { { 1, true }, { 2, true } };
-	// 1番目がレジスタ、2番目がそのままの値の命令
-	case mnemonic::imm:
-	case mnemonic::mem_load:
-	case mnemonic::sto_store:
-	case mnemonic::input:
-		return { { 1, true }, { 2, false } };
-	// 1番目がそのままの値、2番目がレジスタの命令
-	case mnemonic::mem_store:
-	case mnemonic::sto_load:
-	case mnemonic::output:
-		return { { 1, false }, { 2, true } };
-	// 分岐命令はオペランドをそのまま通す
-	// if 分岐条件 ジャンプするラベル
-	case mnemonic::if_:
-		return { { 1, false }, { 2, false } };
-	// jump ジャンプするラベル
-	case mnemonic::jump:
-		return { { 1, false } };
-	// オペランドなしの命令
-	case mnemonic::halt:
-		return {};
-	default:
-		return {};
-	}
-}
-
 std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::vector<std::string>>> assemblyL2)
 {
 	// assemblyL2[][0]は命令、assemblyL2[][1]は実行前のレジスタ、assemblyL2[][2]は実行後のレジスタ
@@ -83,6 +31,9 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 
 	// 変換後のassemblyL1を入れる
 	std::vector<std::vector<std::string>> complete_assemblyL1 = {};
+
+	// レジスタ管理のメモリアクセスに使用するレジスタの番地
+	const std::string management_register = std::to_string(15);
 
 	// 変数番号-1はゼロレジスタを意味するので全てのレジスタの配列の先頭に-1を追加する
 	for (int i = 0; i < assemblyL2.size(); i++)
@@ -116,8 +67,8 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 			{
 				if ("" != assemblyL2[i][1][j])
 				{
-					complete_assemblyL1.push_back({ "imm", "15", assemblyL2[i][1][j] });
-					complete_assemblyL1.push_back({ "mem_store", "15", std::to_string(j) });
+					complete_assemblyL1.push_back({ "imm", management_register, assemblyL2[i][1][j] });
+					complete_assemblyL1.push_back({ "mem_store", management_register, std::to_string(j) });
 				}
 			}
 		}
@@ -128,8 +79,8 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 			{
 				if ("" != assemblyL2[i][2][j])
 				{
-					complete_assemblyL1.push_back({ "imm", "15", assemblyL2[i][2][j] });
-					complete_assemblyL1.push_back({ "mem_load", std::to_string(j), "15" });
+					complete_assemblyL1.push_back({ "imm", management_register, assemblyL2[i][2][j] });
+					complete_assemblyL1.push_back({ "mem_load", std::to_string(j), management_register });
 				}
 			}
 		}
@@ -151,17 +102,27 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 			continue;
 		}
 
-		// ニーモニックごとにレジスタ番号変換を適用するオペランドの場所を変換する
+		// ニーモニックからエンコーディングを取り出す
+		// ラベルとダミー命令は上で処理済みなのでここには来ない
+		const instruction_encoding encoding = *instruction_encoding_of(*op);
+
+		// オペランドの役割ごとにレジスタ番号変換を適用しながら命令を組み立てる
 		std::vector<std::string> converted_instruction = { mnemonic_to_string(*op) };
-		for (const auto& slot : operand_slots(*op))
+		const std::array<operand_role, 3> roles = { encoding.role1, encoding.role2, encoding.role3 };
+		for (std::size_t j = 0; j < roles.size(); j++)
 		{
-			if (slot.convert)
+			if (operand_role::none == roles[j])
 			{
-				converted_instruction.push_back(register_number(assemblyL2[i][2], assemblyL2[i][0][slot.position]));
+				continue;
+			}
+			// レジスタのオペランドはレジスタ番号に変換する
+			if (operand_role::value == roles[j])
+			{
+				converted_instruction.push_back(assemblyL2[i][0][j + 1]);
 			}
 			else
 			{
-				converted_instruction.push_back(assemblyL2[i][0][slot.position]);
+				converted_instruction.push_back(register_number(assemblyL2[i][2], assemblyL2[i][0][j + 1]));
 			}
 		}
 		complete_assemblyL1.push_back(converted_instruction);
@@ -203,14 +164,14 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 			// 条件用演算命令をジャンプ命令の1つ前に配置しなおす
 			complete_assemblyL1.insert(complete_assemblyL1.begin() + i - 1, calculation_inst);
 			// ジャンプアドレス用即値命令を条件用演算命令の1つ前に追加する
-			complete_assemblyL1.insert(complete_assemblyL1.begin() + i - 1, {"imm", "15", "0"});
+			complete_assemblyL1.insert(complete_assemblyL1.begin() + i - 1, {"imm", management_register, "0"});
 			// 命令を追加した分iを調整する
 			i += 1;
 		}
 		else if (op && mnemonic::jump == *op)
 		{
 			// ジャンプアドレス用即値命令をjumpの1つ前に追加する
-			complete_assemblyL1.insert(complete_assemblyL1.begin() + i, { "imm", "15", "0" });
+			complete_assemblyL1.insert(complete_assemblyL1.begin() + i, { "imm", management_register, "0" });
 			// 命令を追加した分iを調整する
 			i += 1;
 		}

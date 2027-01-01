@@ -26,7 +26,7 @@ add_executable(golden_test
 )
 
 foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction golden_test)
-    target_compile_features(${target} PRIVATE cxx_std_17)
+    target_compile_features(${target} PRIVATE cxx_std_20)
 
     if(MSVC)
         target_compile_options(${target} PRIVATE /utf-8)
