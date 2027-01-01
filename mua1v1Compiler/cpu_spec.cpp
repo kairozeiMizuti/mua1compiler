@@ -1,16 +1,17 @@
 // cpu_spec.hで宣言したCPU仕様の定義と読み込みを行うcppファイルです
-// CPU仕様はINI形式のファイルで上書きできる
+// CPU仕様はINI形式のファイルで定義する
 // ファイルの値は数値の形状だけを表し、命令の構造は instruction.h の列挙型が担う
 
 #include <string>
 #include <vector>
 #include <fstream>
+#include <filesystem>
 #include <stdexcept>
 
 #include "cpu_spec.h"
 
 // 実行中のコンパイルで使うCPU仕様
-// デフォルト値は構造体の宣言そのもの
+// 値はload_cpu_specでINIファイルから埋められる
 cpu_spec g_cpu_spec = {};
 
 // 文字列の前後の空白を除去する
@@ -51,21 +52,24 @@ static int parse_int(const std::string& str, int line_number)
 }
 
 // CPU仕様ファイルを読み込む
-// ファイルが存在しない場合はデフォルト値のまま
-// 値が不正な場合は例外を投げる
+// ファイルが存在しない場合や値が不正な場合は例外を投げる
 void load_cpu_spec(const std::filesystem::path& path)
 {
 	std::ifstream file(path);
 
-	// ファイルがなければデフォルト値を使う
+	// ファイルがなければエラー
+	// コード内蔵のデフォルト値はなくINIファイルが唯一の情報源のため
 	if (!file.is_open())
 	{
-		return;
+		throw std::runtime_error("CPU仕様ファイルを開けませんでした。対象のファイルは " + path.string() + " です。");
 	}
 
 	std::string line;
 	// [cpu]セクションの中かどうか
 	bool in_cpu_section = false;
+	// 各キーが読み込まれたかどうか
+	// 読み込まれなかったキーは0のままになり後の整合性チェックで弾かれるが、ここで明示的に調べる
+	bool seen[9] = { false, false, false, false, false, false, false, false, false };
 	int line_number = 0;
 	while (std::getline(file, line))
 	{
@@ -115,42 +119,66 @@ void load_cpu_spec(const std::filesystem::path& path)
 		if ("register_count" == key)
 		{
 			g_cpu_spec.register_count = value;
+			seen[0] = true;
 		}
 		else if ("managed_register_count" == key)
 		{
 			g_cpu_spec.managed_register_count = value;
+			seen[1] = true;
 		}
 		else if ("register_management_number" == key)
 		{
 			g_cpu_spec.register_management_number = value;
+			seen[2] = true;
 		}
 		else if ("rom_instruction_count" == key)
 		{
 			g_cpu_spec.rom_instruction_count = value;
+			seen[3] = true;
 		}
 		else if ("input_port_count" == key)
 		{
 			g_cpu_spec.input_port_count = value;
+			seen[4] = true;
 		}
 		else if ("output_port_count" == key)
 		{
 			g_cpu_spec.output_port_count = value;
+			seen[5] = true;
 		}
 		else if ("jump_address_bits" == key)
 		{
 			g_cpu_spec.jump_address_bits = value;
+			seen[6] = true;
 		}
 		else if ("data_memory_bytes" == key)
 		{
 			g_cpu_spec.data_memory_bytes = value;
+			seen[7] = true;
 		}
 		else if ("data_width_bits" == key)
 		{
 			g_cpu_spec.data_width_bits = value;
+			seen[8] = true;
 		}
 		else
 		{
 			throw std::runtime_error("CPU仕様ファイルに不明なキーがあります。対象のキーは " + key + " です。場所は " + std::to_string(line_number) + " 行目です。");
+		}
+	}
+
+	// 読み込まれなかったキーがないか調べる
+	// キーの対応表は設定する場所と順番を揃えておく
+	const std::vector<std::string> key_names = {
+		"register_count", "managed_register_count", "register_management_number",
+		"rom_instruction_count", "input_port_count", "output_port_count",
+		"jump_address_bits", "data_memory_bytes", "data_width_bits",
+	};
+	for (std::size_t i = 0; i < key_names.size(); i++)
+	{
+		if (!seen[i])
+		{
+			throw std::runtime_error("CPU仕様ファイルにキーがありません。対象のキーは " + key_names[i] + " です。");
 		}
 	}
 

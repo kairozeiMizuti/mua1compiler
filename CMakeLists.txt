@@ -43,10 +43,9 @@ foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction golden_test)
     )
 endforeach()
 
-# CPU仕様ファイルをコンパイラの実行ファイルの隣にコピーする
 add_custom_command(TARGET mua1v1Compiler POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${CMAKE_CURRENT_SOURCE_DIR}/mua1v1Compiler/cpu_spec.ini
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpu_specs/credjxxxvii.ini
         $<TARGET_FILE_DIR:mua1v1Compiler>
 )
 

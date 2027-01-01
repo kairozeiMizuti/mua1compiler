@@ -129,16 +129,30 @@ void writeCSV(const std::vector<std::string>& data, const std::filesystem::path&
 
 int main(int argc, char* argv[]) try
 {
-    // 引数: 入力ファイル.txt 出力ファイル.csv
+    // 引数: 入力ファイル.txt 出力ファイル.csv [--cpu-spec 仕様ファイル.ini]
     // 引数がなければ入力も出力もファイル選択ダイアログを使う
+    // --cpu-spec でCPU仕様ファイルを指定できる。指定がなければ実行ファイルの隣のcredjxxxvii.iniを使う
     std::filesystem::path input_path;
     std::filesystem::path output_path;
+    std::filesystem::path cpu_spec_path;
 
-    // 位置引数を集める
+    // --cpu-spec とその値を取り出し、残りを位置引数として集める
     std::vector<std::string> positional;
     for (int i = 1; i < argc; i++)
     {
-        positional.push_back(argv[i]);
+        if ("--cpu-spec" == std::string(argv[i]))
+        {
+            if (i + 1 >= argc)
+            {
+                std::cerr << "--cpu-spec には仕様ファイルのパスを指定してください。\n";
+                return 1;
+            }
+            cpu_spec_path = argv[++i];
+        }
+        else
+        {
+            positional.push_back(argv[i]);
+        }
     }
 
     // 位置引数があるならCLIモードで入出力パスを使う
@@ -147,12 +161,22 @@ int main(int argc, char* argv[]) try
     {
         if (2 != positional.size())
         {
-            std::cerr << "使い方: mua1v1Compiler.exe 入力ファイル.txt 出力ファイル.csv\n";
+            std::cerr << "使い方: mua1v1Compiler.exe 入力ファイル.txt 出力ファイル.csv [--cpu-spec 仕様ファイル.ini]\n";
             return 1;
         }
         input_path = positional[0];
         output_path = positional[1];
     }
+
+    // CPU仕様ファイルを読み込む
+    // --cpu-spec がなければ実行ファイルの隣のcredjxxxvii.iniを標準で読む
+    wchar_t module_path[MAX_PATH] = L"";
+    GetModuleFileNameW(nullptr, module_path, MAX_PATH);
+    if (cpu_spec_path.empty())
+    {
+        cpu_spec_path = std::filesystem::path(module_path).parent_path() / "credjxxxvii.ini";
+    }
+    load_cpu_spec(cpu_spec_path);
 
     // エラーメッセージを入れる
     std::string error_mes = "エラーはありません";
