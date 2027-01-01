@@ -7,6 +7,9 @@
 // アセンブリ命令の型定義
 #include "instruction.h"
 
+// CPU仕様
+#include "cpu_spec.h"
+
 #ifndef HEADER_H
 #define HEADER_H
 

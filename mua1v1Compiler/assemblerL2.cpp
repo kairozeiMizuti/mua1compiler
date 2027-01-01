@@ -30,13 +30,13 @@ std::vector<instruction> assemblerL2(std::vector<allocated_instruction> assembly
 	std::vector<instruction> complete_assemblyL1 = {};
 
 	// レジスタ管理のメモリアクセスに使用するレジスタの番地
-	const std::string management_register = std::to_string(15);
+	const std::string management_register = std::to_string(g_cpu_spec.register_management_number);
 
 	// 変数番号-1はゼロレジスタを意味するので全てのレジスタの配列の先頭に-1を追加する
 	// ゼロレジスタを含む15個のレジスタ的文件に組み立て直す
 	for (int i = 0; i < assemblyL2.size(); i++)
 	{
-		if (assemblyL2[i].before_exe_reg.size() != 14 || assemblyL2[i].after_exe_reg.size() != 14)
+		if (assemblyL2[i].before_exe_reg.size() != g_cpu_spec.managed_register_count || assemblyL2[i].after_exe_reg.size() != g_cpu_spec.managed_register_count)
 		{
 			throw std::invalid_argument("レジスタの割り当て情報が無効です。");
 		}

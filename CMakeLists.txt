@@ -15,6 +15,7 @@ add_executable(mua1v1Compiler
     mua1v1Compiler/assemblerL2.cpp
     mua1v1Compiler/assemblerL1.cpp
     mua1v1Compiler/msa3_to_CREDJXXXVII.cpp
+    mua1v1Compiler/cpu_spec.cpp
     mua1v1Compiler/toolbox.cpp
 )
 
@@ -41,6 +42,13 @@ foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction golden_test)
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
 endforeach()
+
+# CPU仕様ファイルをコンパイラの実行ファイルの隣にコピーする
+add_custom_command(TARGET mua1v1Compiler POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/mua1v1Compiler/cpu_spec.ini
+        $<TARGET_FILE_DIR:mua1v1Compiler>
+)
 
 enable_testing()
 add_test(NAME golden_test COMMAND golden_test)

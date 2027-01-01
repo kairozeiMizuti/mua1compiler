@@ -121,7 +121,7 @@ bool source_parser::register_variable()
 	var_number += 1;
 	// 変数の数がメモリ容量を超えたらエラーとする
 	// 今後のバージョンでストレージが使用できるようになれば改善される可能性あり
-	if (255 < var_number)
+	if (g_cpu_spec.data_memory_bytes <= var_number)
 	{
 		error_mes = "変数の数がメモリ容量を超えています。変数を削減してください。";
 		return false;
@@ -150,9 +150,9 @@ std::string source_parser::resolve_operand(const std::string& register_number)
 			error_mes = "数値が0より小さいです。このバージョンは負の数を使用できません。場所は" + tokens[position + 1] + "です。";
 			return "";
 		}
-		if (255 < std::stoi(tokens[position]))
+		if (g_cpu_spec.immediate_max_value() < std::stoi(tokens[position]))
 		{
-			error_mes = "数値が255より大きいです。0から255の範囲内にしてください。場所は" + tokens[position + 1] + "です。";
+			error_mes = "数値が" + std::to_string(g_cpu_spec.immediate_max_value()) + "より大きいです。0から" + std::to_string(g_cpu_spec.immediate_max_value()) + "の範囲内にしてください。場所は" + tokens[position + 1] + "です。";
 			return "";
 		}
 		output.push_back({ mnemonic::imm, { register_number, tokens[position] } });
@@ -173,9 +173,9 @@ std::string source_parser::resolve_operand(const std::string& register_number)
 		}
 		if (string_to_int_check(tokens[position]))
 		{
-			if (0 > std::stoi(tokens[position]) || 15 < std::stoi(tokens[position]))
+			if (0 > std::stoi(tokens[position]) || g_cpu_spec.input_port_count - 1 < std::stoi(tokens[position]))
 			{
-				error_mes = "インプットポート番号は0から15までです。場所は" + tokens[position + 1] + "です。";
+				error_mes = "インプットポート番号は0から" + std::to_string(g_cpu_spec.input_port_count - 1) + "までです。場所は" + tokens[position + 1] + "です。";
 				return "";
 			}
 			output.push_back({ mnemonic::input, { register_number, std::to_string(std::stoi(tokens[position])) } });

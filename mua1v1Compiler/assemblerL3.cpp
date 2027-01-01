@@ -17,7 +17,7 @@
 // 空のレジスタ内容を作る
 static register_file empty_registers()
 {
-	return register_file(14, "");
+	return register_file(g_cpu_spec.managed_register_count, "");
 }
 
 struct assemblyL2_block
@@ -261,7 +261,7 @@ void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double
 			最後の変数と最初の変数の組み合わせが最適化されることを祈っている*/
 
 		// 各レジスタの優先数値を入れる
-		std::vector<double> register_priority(14);
+		std::vector<double> register_priority(g_cpu_spec.managed_register_count);
 		for (std::size_t j = 0; j < register_priority.size(); j++)
 		{
 			register_priority[j] = asmL2_block.instruction.size();
@@ -413,7 +413,7 @@ static void allocate_registers(std::vector<assemblyL2_block>& asmL2_block_list)
 		for (int j = 0; j < asmL2_block_list.size(); j++)
 		{
 			// 各ブロックから来る時のレジスタの中身
-			std::vector<frequently_used_registers> registers_content_list(15);
+			std::vector<frequently_used_registers> registers_content_list(g_cpu_spec.register_count);
 
 			for (int k = 0; k < asmL2_block_list[j].in_block_num.size(); k++)
 			{

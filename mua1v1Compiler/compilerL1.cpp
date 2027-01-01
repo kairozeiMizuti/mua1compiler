@@ -64,9 +64,9 @@ std::vector<instruction> compilerL1(std::vector<std::string> lexer_ed_code, std:
 				}
 				if (string_to_int_check(lexer_ed_code[parser.position]))
 				{
-					if (0 > std::stoi(lexer_ed_code[parser.position]) || 15 < std::stoi(lexer_ed_code[parser.position]))
+					if (0 > std::stoi(lexer_ed_code[parser.position]) || g_cpu_spec.output_port_count - 1 < std::stoi(lexer_ed_code[parser.position]))
 					{
-						error_mes = "アウトプットポート番号は0から15までです。場所は" + lexer_ed_code[parser.position + 1] + "です。";
+						error_mes = "アウトプットポート番号は0から" + std::to_string(g_cpu_spec.output_port_count - 1) + "までです。場所は" + lexer_ed_code[parser.position + 1] + "です。";
 						return {};
 					}
 					parser.one_output.push_back("0");

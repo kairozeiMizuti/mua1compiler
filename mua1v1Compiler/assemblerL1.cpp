@@ -31,7 +31,7 @@ std::vector<std::string> assemblerL1(std::vector<instruction> assemblyL1)
 	std::vector<label_ROMaddress> label_ROMaddress_list = {};
 
 	// ジャンプアドレス用のレジスタの番地
-	const std::string management_register = std::to_string(15);
+	const std::string management_register = std::to_string(g_cpu_spec.register_management_number);
 
 	// assemblyL1からラベルだけ分離して before_msa3に入れる
 	for (int i = 0; i < assemblyL1.size(); i++)
@@ -102,9 +102,9 @@ std::vector<std::string> assemblerL1(std::vector<instruction> assemblyL1)
 			}
 			before_msa3.push_back(msa3_instruction);
 		}
-		if (static_cast<int>(before_msa3.size()) > 3712)
+		if (static_cast<int>(before_msa3.size()) > g_cpu_spec.rom_instruction_count)
 		{
-			throw std::out_of_range("プログラムのサイズがROMのアドレス空間（" + std::to_string(3712) + "命令）を超えています。");
+			throw std::out_of_range("プログラムのサイズがROMのアドレス空間（" + std::to_string(g_cpu_spec.rom_instruction_count) + "命令）を超えています。");
 		}
 	}
 
@@ -127,9 +127,9 @@ std::vector<std::string> assemblerL1(std::vector<instruction> assemblyL1)
 						throw std::invalid_argument("ジャンプ先のアドレスまたはアドレスの読み込み命令が無効です。");
 					}
 					// ジャンプアドレスの下位は即値命令でレジスタ管理のレジスタに入れ、上位は分岐命令のオペランドに入れる
-					before_msa3[i][2] = std::to_string(address / (1 << 8));
+					before_msa3[i][2] = std::to_string(address / (1 << g_cpu_spec.data_width_bits));
 					before_msa3[i][3] = management_register;	// ジャンプアドレス用のレジスタにはレジスタ管理のレジスタを使用
-					const int address_low = address % (1 << 8);
+					const int address_low = address % (1 << g_cpu_spec.data_width_bits);
 					before_msa3[imm][2] = std::to_string(address_low / 16);
 					before_msa3[imm][3] = std::to_string(address_low % 16);
 					break;
