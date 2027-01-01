@@ -28,7 +28,7 @@ https://redtact.com/circuits/AAfDjx1iQZru
 # 使い方
 
 1. txtファイルを作成しmua1言語でプログラムを書きます(mua1v1_Sampleフォルダにサンプルプログラムが入っています。初めての場合は一連の流れを理解するために最初に使用してみることをおすすめします。また、mua1言語の書き方の参考にしてください。)
-2. `mua1v1Compiler.exe`を起動し、コンパイルするtxtファイルを選択します。コンパイルが完了したら名前を付けてcsvファイルを保存してください。
+2. `mua1v1Compiler.exe`を起動し、コンパイルするtxtファイルを選択します。コンパイルが完了したら名前を付けてcsvファイルを保存してください。(コンパイル時のエラー内容を出力するerror_log.txtも生成します。)
 3. csvファイルの1行目にレッドストーンCPUのROMの0番地のブロック座標を入力します。
 4. `CREDJXXXVII_to_mcfunction.exe`を起動し、csvファイルを選択します。変換が完了したら名前を付けてmcfunctionファイルを保存してください。
 5. mcfunctionファイルをMinecraftのフォルダ内に入れます。
