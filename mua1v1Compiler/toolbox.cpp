@@ -2,8 +2,8 @@
 // 各cppファイルで関数名が被るとまずいらしいから、各ファイルで使いそうな関数をここに書く
 
 #include <string>
+#include <vector>
 #include <stdexcept>
-#include <map>
 
 #include "Header.h"
 
@@ -93,108 +93,269 @@ std::string four_bit_DEC_to_HEX(std::string dec)
     throw std::invalid_argument("4ビットの10進数として無効な値です。対象の値は " + dec + " です。");
 }
 
+// 1ニーモニック分の情報
+// 命令名とニーモニックとmsa3エンコーディングを1つのテーブルで持つ
+struct mnemonic_info
+{
+    // mua1の命令名
+    const char* name;
+    // ニーモニック
+    mnemonic value;
+    // msa3のエンコーディング
+    // ラベルとダミーでは使われない
+    instruction_encoding encoding;
+};
+
+// ニーモニックの対応表
+// 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
+static const std::vector<mnemonic_info> mnemonic_info_table = {
+    // 保存レジスタ 対象レジスタA 対象レジスタB
+    { "add", mnemonic::add, {
+        .opcode = msa3_opcode::add,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::read_register,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand3,
+    } },
+    // 保存レジスタ 対象レジスタA 対象レジスタB
+    { "nand", mnemonic::nand, {
+        .opcode = msa3_opcode::nand,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::read_register,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand3,
+    } },
+    // 保存レジスタ 対象レジスタA 対象レジスタB
+    { "sub", mnemonic::sub, {
+        .opcode = msa3_opcode::sub,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::read_register,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand3,
+    } },
+    // 保存レジスタ 対象レジスタA 対象レジスタB
+    { "mul", mnemonic::mul, {
+        .opcode = msa3_opcode::mul,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::read_register,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand3,
+    } },
+    // 保存レジスタ 対象レジスタA 対象レジスタB
+    { "div", mnemonic::div, {
+        .opcode = msa3_opcode::div,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::read_register,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand3,
+    } },
+    // 保存レジスタ 対象レジスタA 対象レジスタB
+    { "mod", mnemonic::mod, {
+        .opcode = msa3_opcode::mod,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::read_register,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand3,
+    } },
+    // 保存レジスタ 対象レジスタ
+    // 3番目のスロットの0はインクリメントを表す
+    { "inc", mnemonic::inc, {
+        .opcode = msa3_opcode::inc_dec,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::zero,
+    } },
+    // 保存レジスタ 対象レジスタ
+    // 3番目のスロットの8はデクリメントを表す
+    { "dec", mnemonic::dec, {
+        .opcode = msa3_opcode::inc_dec,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::eight,
+    } },
+    // 保存レジスタ 即値 0~255
+    // 即値は上位4ビットと下位4ビットに分けて格納する
+    { "imm", mnemonic::imm, {
+        .opcode = msa3_opcode::imm,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::value,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::immediate_upper,
+        .slot3 = msa3_slot::immediate_lower,
+    } },
+    // 保存レジスタ レジスタのアドレス メモリアドレス用
+    { "mem_load", mnemonic::mem_load, {
+        .opcode = msa3_opcode::mem_load,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::value,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::zero,
+        .slot3 = msa3_slot::operand2,
+    } },
+    // レジスタのアドレス メモリアドレス用 読み出すレジスタ
+    { "mem_store", mnemonic::mem_store, {
+        .opcode = msa3_opcode::mem_store,
+        .role1 = operand_role::value,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::zero,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand1,
+    } },
+    // 書き込むメモリアドレス 上位4ビット レジスタのアドレス 読み出すストレージアドレス用
+    { "sto_load", mnemonic::sto_load, {
+        .opcode = msa3_opcode::sto_load,
+        .role1 = operand_role::value,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::zero,
+        .slot2 = msa3_slot::operand1,
+        .slot3 = msa3_slot::operand2,
+    } },
+    // レジスタのアドレス 書き込むストレージアドレス用 読み出すメモリアドレス 上位4ビット
+    { "sto_store", mnemonic::sto_store, {
+        .opcode = msa3_opcode::sto_store,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::value,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::zero,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand1,
+    } },
+    // 保存レジスタ インプットポート
+    { "input", mnemonic::input, {
+        .opcode = msa3_opcode::input,
+        .role1 = operand_role::write_register,
+        .role2 = operand_role::value,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::operand1,
+        .slot2 = msa3_slot::zero,
+        .slot3 = msa3_slot::operand2,
+    } },
+    // アウトプットポート 読み出すレジスタ
+    { "output", mnemonic::output, {
+        .opcode = msa3_opcode::output,
+        .role1 = operand_role::value,
+        .role2 = operand_role::read_register,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::zero,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::operand1,
+    } },
+    // オペランドなし
+    { "halt", mnemonic::halt, {
+        .opcode = msa3_opcode::halt,
+        .role1 = operand_role::none,
+        .role2 = operand_role::none,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::zero,
+        .slot2 = msa3_slot::zero,
+        .slot3 = msa3_slot::zero,
+    } },
+    // フラグ ジャンプするラベル
+    // 分岐命令もオペコード15を共有する
+    { "if", mnemonic::if_, {
+        .opcode = msa3_opcode::halt,
+        .role1 = operand_role::value,
+        .role2 = operand_role::value,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::branch,
+        .slot2 = msa3_slot::operand2,
+        .slot3 = msa3_slot::empty,
+    } },
+    // ジャンプするラベル
+    // 2番目のスロットの8はジャンプを表す
+    { "jump", mnemonic::jump, {
+        .opcode = msa3_opcode::halt,
+        .role1 = operand_role::value,
+        .role2 = operand_role::none,
+        .role3 = operand_role::none,
+        .slot1 = msa3_slot::eight,
+        .slot2 = msa3_slot::operand1,
+        .slot3 = msa3_slot::empty,
+    } },
+    // ラベルとダミーはmsa3に変換しないためエンコーディングを使わない
+    { "label", mnemonic::label, {} },
+    { "dummy", mnemonic::dummy, {} },
+};
+
 // 文字列をニーモニックに変換する
 std::optional<mnemonic> mnemonic_from_string(const std::string& str)
 {
-    // ニーモニックと文字列の対応表
-    static const std::map<std::string, mnemonic> mnemonic_table = {
-        { "add", mnemonic::add },
-        { "nand", mnemonic::nand },
-        { "sub", mnemonic::sub },
-        { "mul", mnemonic::mul },
-        { "div", mnemonic::div },
-        { "mod", mnemonic::mod },
-        { "inc", mnemonic::inc },
-        { "dec", mnemonic::dec },
-        { "imm", mnemonic::imm },
-        { "mem_load", mnemonic::mem_load },
-        { "mem_store", mnemonic::mem_store },
-        { "sto_load", mnemonic::sto_load },
-        { "sto_store", mnemonic::sto_store },
-        { "input", mnemonic::input },
-        { "output", mnemonic::output },
-        { "halt", mnemonic::halt },
-        { "if", mnemonic::if_ },
-        { "jump", mnemonic::jump },
-        { "label", mnemonic::label },
-        { "dummy", mnemonic::dummy },
-    };
-    auto it = mnemonic_table.find(str);
-    if (mnemonic_table.end() == it)
+    for (const auto& info : mnemonic_info_table)
     {
-        return std::nullopt;
+        if (str == info.name)
+        {
+            return info.value;
+        }
     }
-    return it->second;
+    return std::nullopt;
 }
 
 // ニーモニックを文字列に変換する
 std::string mnemonic_to_string(mnemonic op)
 {
-    switch (op)
+    for (const auto& info : mnemonic_info_table)
     {
-    case mnemonic::add:
-        return "add";
-    case mnemonic::nand:
-        return "nand";
-    case mnemonic::sub:
-        return "sub";
-    case mnemonic::mul:
-        return "mul";
-    case mnemonic::div:
-        return "div";
-    case mnemonic::mod:
-        return "mod";
-    case mnemonic::inc:
-        return "inc";
-    case mnemonic::dec:
-        return "dec";
-    case mnemonic::imm:
-        return "imm";
-    case mnemonic::mem_load:
-        return "mem_load";
-    case mnemonic::mem_store:
-        return "mem_store";
-    case mnemonic::sto_load:
-        return "sto_load";
-    case mnemonic::sto_store:
-        return "sto_store";
-    case mnemonic::input:
-        return "input";
-    case mnemonic::output:
-        return "output";
-    case mnemonic::halt:
-        return "halt";
-    case mnemonic::if_:
-        return "if";
-    case mnemonic::jump:
-        return "jump";
-    case mnemonic::label:
-        return "label";
-    case mnemonic::dummy:
-        return "dummy";
+        if (op == info.value)
+        {
+            return info.name;
+        }
     }
-    // 網羅していないニーモニックは到達しない
+    // 表にないニーモニックは到達しない
     throw std::invalid_argument("無効なニーモニックです。");
 }
+
+// 1分岐条件分の情報
+// 命令名と分岐条件とmsa3のオペランドの値を1つのテーブルで持つ
+struct branch_condition_info
+{
+    // mua1の分岐条件名
+    const char* name;
+    // 分岐条件
+    branch_condition value;
+    // msa3の2番目のオペランドの値
+    const char* msa3;
+};
+
+// 分岐条件の対応表
+// 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
+static const std::vector<branch_condition_info> branch_condition_table = {
+    { "z",  branch_condition::z,  "4" },  // ゼロフラグがオンの時
+    { "nz", branch_condition::nz, "6" },  // ゼロフラグがオフの時
+    { "c",  branch_condition::c,  "5" },  // キャリーフラグがオンの時
+    { "nc", branch_condition::nc, "7" },  // キャリーフラグがオフの時
+};
 
 // 文字列を分岐条件に変換する
 std::optional<branch_condition> branch_condition_from_string(const std::string& str)
 {
-    if ("z" == str)
+    for (const auto& info : branch_condition_table)
     {
-        return branch_condition::z;
-    }
-    if ("nz" == str)
-    {
-        return branch_condition::nz;
-    }
-    if ("c" == str)
-    {
-        return branch_condition::c;
-    }
-    if ("nc" == str)
-    {
-        return branch_condition::nc;
+        if (str == info.name)
+        {
+            return info.value;
+        }
     }
     return std::nullopt;
 }
@@ -202,18 +363,14 @@ std::optional<branch_condition> branch_condition_from_string(const std::string& 
 // 分岐条件をmsa3の2番目のオペランドの値に変換する
 std::string branch_condition_to_msa3(branch_condition condition)
 {
-    switch (condition)
+    for (const auto& info : branch_condition_table)
     {
-    case branch_condition::z:
-        return "4";    // ゼロフラグがオンの時
-    case branch_condition::c:
-        return "5";    // キャリーフラグがオンの時
-    case branch_condition::nz:
-        return "6";    // ゼロフラグがオフの時
-    case branch_condition::nc:
-        return "7";    // キャリーフラグがオフの時
+        if (condition == info.value)
+        {
+            return info.msa3;
+        }
     }
-    // 網羅していない分岐条件は到達しない
+    // 表にない分岐条件は到達しない
     throw std::invalid_argument("無効な分岐条件です。");
 }
 
@@ -224,220 +381,22 @@ std::string msa3_opcode_to_string(msa3_opcode opcode)
 }
 
 // ニーモニックからエンコーディングを取り出す
-// labelとdummyはmsa3に変換しないため std::nullopt
+// ラベルとダミーはmsa3に変換しないためnullopt
 std::optional<instruction_encoding> instruction_encoding_of(mnemonic op)
 {
-    switch (op)
+    // ラベルとダミーはエンコーディングを持たない
+    if (mnemonic::label == op || mnemonic::dummy == op)
     {
-    // add 保存レジスタ 対象レジスタA 対象レジスタB
-    case mnemonic::add:
-        return instruction_encoding{
-            .opcode = msa3_opcode::add,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::read_register,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand3,
-        };
-    // nand 保存レジスタ 対象レジスタA 対象レジスタB
-    case mnemonic::nand:
-        return instruction_encoding{
-            .opcode = msa3_opcode::nand,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::read_register,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand3,
-        };
-    // sub 保存レジスタ 対象レジスタA 対象レジスタB
-    case mnemonic::sub:
-        return instruction_encoding{
-            .opcode = msa3_opcode::sub,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::read_register,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand3,
-        };
-    // mul 保存レジスタ 対象レジスタA 対象レジスタB
-    case mnemonic::mul:
-        return instruction_encoding{
-            .opcode = msa3_opcode::mul,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::read_register,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand3,
-        };
-    // div 保存レジスタ 対象レジスタA 対象レジスタB
-    case mnemonic::div:
-        return instruction_encoding{
-            .opcode = msa3_opcode::div,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::read_register,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand3,
-        };
-    // mod 保存レジスタ 対象レジスタA 対象レジスタB
-    case mnemonic::mod:
-        return instruction_encoding{
-            .opcode = msa3_opcode::mod,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::read_register,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand3,
-        };
-    // inc 保存レジスタ 対象レジスタ
-    // 3番目のスロットの0はインクリメントを表す
-    case mnemonic::inc:
-        return instruction_encoding{
-            .opcode = msa3_opcode::inc_dec,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::zero,
-        };
-    // dec 保存レジスタ 対象レジスタ
-    // 3番目のスロットの8はデクリメントを表す
-    case mnemonic::dec:
-        return instruction_encoding{
-            .opcode = msa3_opcode::inc_dec,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::eight,
-        };
-    // imm 保存レジスタ 即値(0~255)
-    // 即値は上位4ビットと下位4ビットに分けて格納する
-    case mnemonic::imm:
-        return instruction_encoding{
-            .opcode = msa3_opcode::imm,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::value,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::immediate_upper,
-            .slot3 = msa3_slot::immediate_lower,
-        };
-    // mem_load 保存レジスタ レジスタのアドレス(メモリアドレス用)
-    case mnemonic::mem_load:
-        return instruction_encoding{
-            .opcode = msa3_opcode::mem_load,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::value,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::zero,
-            .slot3 = msa3_slot::operand2,
-        };
-    // mem_store レジスタのアドレス(メモリアドレス用) 読み出すレジスタ
-    case mnemonic::mem_store:
-        return instruction_encoding{
-            .opcode = msa3_opcode::mem_store,
-            .role1 = operand_role::value,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::zero,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand1,
-        };
-    // sto_load 書き込むメモリアドレス(上位4bit) レジスタのアドレス(読み出すストレージアドレス用)
-    case mnemonic::sto_load:
-        return instruction_encoding{
-            .opcode = msa3_opcode::sto_load,
-            .role1 = operand_role::value,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::zero,
-            .slot2 = msa3_slot::operand1,
-            .slot3 = msa3_slot::operand2,
-        };
-    // sto_store レジスタのアドレス(書き込むストレージアドレス用) 読み出すメモリアドレス(上位4bit)
-    case mnemonic::sto_store:
-        return instruction_encoding{
-            .opcode = msa3_opcode::sto_store,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::value,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::zero,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand1,
-        };
-    // input 保存レジスタ インプットポート
-    case mnemonic::input:
-        return instruction_encoding{
-            .opcode = msa3_opcode::input,
-            .role1 = operand_role::write_register,
-            .role2 = operand_role::value,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::operand1,
-            .slot2 = msa3_slot::zero,
-            .slot3 = msa3_slot::operand2,
-        };
-    // output アウトプットポート 読み出すレジスタ
-    case mnemonic::output:
-        return instruction_encoding{
-            .opcode = msa3_opcode::output,
-            .role1 = operand_role::value,
-            .role2 = operand_role::read_register,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::zero,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::operand1,
-        };
-    // halt
-    case mnemonic::halt:
-        return instruction_encoding{
-            .opcode = msa3_opcode::halt,
-            .role1 = operand_role::none,
-            .role2 = operand_role::none,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::zero,
-            .slot2 = msa3_slot::zero,
-            .slot3 = msa3_slot::zero,
-        };
-    // if フラグ ジャンプするラベル
-    // 分岐命令もオペコード15を共有する
-    case mnemonic::if_:
-        return instruction_encoding{
-            .opcode = msa3_opcode::halt,
-            .role1 = operand_role::value,
-            .role2 = operand_role::value,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::branch,
-            .slot2 = msa3_slot::operand2,
-            .slot3 = msa3_slot::empty,
-        };
-    // jump ジャンプするラベル
-    // 2番目のスロットの8はジャンプを表す
-    case mnemonic::jump:
-        return instruction_encoding{
-            .opcode = msa3_opcode::halt,
-            .role1 = operand_role::value,
-            .role2 = operand_role::none,
-            .role3 = operand_role::none,
-            .slot1 = msa3_slot::eight,
-            .slot2 = msa3_slot::operand1,
-            .slot3 = msa3_slot::empty,
-        };
-    // labelとdummyはmsa3に変換しない
-    case mnemonic::label:
-    case mnemonic::dummy:
         return std::nullopt;
     }
-    // 網羅していないニーモニックは到達しない
+    for (const auto& info : mnemonic_info_table)
+    {
+        if (op == info.value)
+        {
+            return info.encoding;
+        }
+    }
+    // 表にないニーモニックは到達しない
     throw std::invalid_argument("無効なニーモニックです。");
 }
 
@@ -445,8 +404,8 @@ std::optional<instruction_encoding> instruction_encoding_of(mnemonic op)
 // オペランドの役割がnoneではないオペランドの数が命令のオペランドの数
 std::size_t instruction_operand_count(mnemonic op)
 {
-    // labelとdummyはエンコーディングを持たない
-    // labelは1個、0個のオペランドを持つ
+    // ラベルとダミーはエンコーディングを持たない
+    // ラベルは1個、ダミーは0個のオペランドを持つ
     if (mnemonic::label == op)
     {
         return 1;
