@@ -14,6 +14,13 @@
 // 値はload_cpu_specでINIファイルから埋められる
 cpu_spec g_cpu_spec = {};
 
+// 即値命令で扱える最大値
+// データ幅のビット数だけで表すため2つの4ビットに収まる
+int cpu_spec::immediate_max_value() const
+{
+    return (1 << data_width_bits) - 1;
+}
+
 // 文字列の前後の空白を除去する
 static std::string trim(const std::string& str)
 {

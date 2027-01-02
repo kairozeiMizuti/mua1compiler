@@ -36,10 +36,7 @@ struct cpu_spec
 
     // 即値命令で扱える最大値
     // データ幅のビット数だけで表すため2つの4ビットに収まる
-    int immediate_max_value() const
-    {
-        return (1 << data_width_bits) - 1;
-    }
+    int immediate_max_value() const;
 };
 
 // 実行中のコンパイルで使うCPU仕様
