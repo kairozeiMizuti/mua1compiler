@@ -464,3 +464,76 @@ std::size_t instruction_operand_count(mnemonic op)
     }
     return count;
 }
+
+// 命令のオペランドの数を確認する
+void check_instruction_size(const std::vector<std::string>& instruction)
+{
+	if (instruction.empty())
+	{
+		throw std::invalid_argument("命令が空です。");
+	}
+	// 命令の本体をニーモニックに変換する
+	const std::optional<mnemonic> op = mnemonic_from_string(instruction[0]);
+	if (!op)
+	{
+		throw std::invalid_argument("無効な命令です。対象の命令は " + instruction[0] + " です。");
+	}
+	// オペランドの数を調べる
+	const std::size_t required = instruction_operand_count(*op);
+	if (instruction.size() < required + 1)
+	{
+		throw std::invalid_argument("オペランドが不足しています。対象の命令は " + instruction[0] + " です。");
+	}
+}
+
+// 文字列の列から命令を組み立てる
+// 0番目がニーモニック 1番目以降がオペランド
+// オペランドは先頭から順に格納され最大3個
+instruction instruction_from_strings(const std::vector<std::string>& strings)
+{
+	instruction inst;
+	inst.op = mnemonic_from_string(strings[0]).value_or(mnemonic::dummy);
+	for (std::size_t i = 1; i < strings.size() && i <= 3; i++)
+	{
+		inst.operands[i - 1] = strings[i];
+	}
+	return inst;
+}
+
+// 命令を文字列の列に変換する
+// ニーモニックの次に埋まっているオペランドを順に並べる
+// 空のオペランドは並べないので文字列の列の形と一致する
+std::vector<std::string> strings_from_instruction(const instruction& inst)
+{
+	std::vector<std::string> strings = { mnemonic_to_string(inst.op) };
+	for (const std::string& operand : inst.operands)
+	{
+		if ("" == operand)
+		{
+			break;
+		}
+		strings.push_back(operand);
+	}
+	return strings;
+}
+
+// 命令のオペランドの数を確認する
+// オペランドは先頭から詰めて格納されるため空文字まで数える
+void check_instruction_size(const instruction& inst)
+{
+	// オペランドの数を調べる
+	const std::size_t required = instruction_operand_count(inst.op);
+	std::size_t present = 0;
+	for (const std::string& operand : inst.operands)
+	{
+		if ("" == operand)
+		{
+			break;
+		}
+		present += 1;
+	}
+	if (present < required)
+	{
+		throw std::invalid_argument("オペランドが不足しています。対象の命令は " + mnemonic_to_string(inst.op) + " です。");
+	}
+}

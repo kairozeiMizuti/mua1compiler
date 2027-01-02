@@ -2,6 +2,12 @@
 
 #include "parser.h"
 
+// トークンが指定のニーモニックか調べる
+bool token_is(const std::string& token, mnemonic op)
+{
+	return mnemonic_from_string(token) == op;
+}
+
 // 変数名とラベル名に使用できない単語
 static const std::vector<std::string> not_var_name = { "if", "jump", "label", "input", "output", "=" };
 

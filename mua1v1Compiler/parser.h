@@ -19,10 +19,7 @@ struct reference_table
 };
 
 // トークンが指定のニーモニックか調べる
-inline bool token_is(const std::string& token, mnemonic op)
-{
-	return mnemonic_from_string(token) == op;
-}
+bool token_is(const std::string& token, mnemonic op);
 
 // トークン列をアセンブリL3に変換するパーサ
 // 変数とラベルの対応表の管理、トークンの分類、命令の発行を行う
