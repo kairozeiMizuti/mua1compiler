@@ -41,7 +41,7 @@ struct source_parser
 	// 変数を追加する時に使う変数番号
 	int var_number = 4;
 	// 変換後のアセンブリL3
-	std::vector<std::vector<std::string>> output = {};
+	std::vector<instruction> output = {};
 	// 変換中の1命令のオペランド
 	std::vector<std::string> one_output = {};
 	// エラーメッセージ

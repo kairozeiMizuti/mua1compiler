@@ -19,7 +19,7 @@ struct label_ROMaddress
 	int ROMaddress = 0;
 };
 
-std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assemblyL1)
+std::vector<std::string> assemblerL1(std::vector<instruction> assemblyL1)
 {
 	// 変換後のmsa3を入れる
 	std::vector<std::string> complete_msa3 = {};
@@ -33,34 +33,33 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 	// ジャンプアドレス用のレジスタの番地
 	const std::string management_register = std::to_string(15);
 
-	// assemblyL1からラベルだけ分離してbefore_msa3に入れる
+	// assemblyL1からラベルだけ分離して before_msa3に入れる
 	for (int i = 0; i < assemblyL1.size(); i++)
 	{
 		check_instruction_size(assemblyL1[i]);
-		// 命令の本体をニーモニックに変換する
-		// 無効な命令は check_instruction_size で既に弾かれている
-		const std::optional<mnemonic> op = mnemonic_from_string(assemblyL1[i][0]);
+		// 命令のニーモニック
+		const mnemonic op = assemblyL1[i].op;
 
 		// ラベルはラベルの対応表に登録する
-		if (mnemonic::label == *op)
+		if (mnemonic::label == op)
 		{
-			label_ROMaddress_list.push_back({ assemblyL1[i][1], static_cast<int>(before_msa3.size()) });
+			label_ROMaddress_list.push_back({ assemblyL1[i].operands[0], static_cast<int>(before_msa3.size()) });
 		}
 		// ダミー命令はL2で除去されているためここには来ない
-		else if (mnemonic::dummy == *op)
+		else if (mnemonic::dummy == op)
 		{
-			throw std::invalid_argument("無効な命令です。対象の命令は " + assemblyL1[i][0] + " です。");
+			throw std::invalid_argument("無効な命令です。対象の命令は " + mnemonic_to_string(op) + " です。");
 		}
 		// ニーモニックからエンコーディングを取り出し、エンコーディングごとにmsa3を作る
 		else
 		{
-			const instruction_encoding encoding = *instruction_encoding_of(*op);
+			const instruction_encoding encoding = *instruction_encoding_of(op);
 
 			// 即値命令の即値は2番目のオペランドから取り出す
-			const int immediate = mnemonic::imm == *op ? std::stoi(assemblyL1[i][2]) : 0;
+			const int immediate = mnemonic::imm == op ? std::stoi(assemblyL1[i].operands[1]) : 0;
 			// if命令の分岐条件は1番目のオペランドから取り出す
-			const std::optional<branch_condition> condition = mnemonic::if_ == *op ? branch_condition_from_string(assemblyL1[i][1]) : std::nullopt;
-			if (mnemonic::if_ == *op && !condition)
+			const std::optional<branch_condition> condition = mnemonic::if_ == op ? branch_condition_from_string(assemblyL1[i].operands[0]) : std::nullopt;
+			if (mnemonic::if_ == op && !condition)
 			{
 				throw std::invalid_argument("分岐条件が無効です。");
 			}
@@ -76,13 +75,13 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 					msa3_instruction[j + 1] = "0";
 					break;
 				case msa3_slot::operand1:
-					msa3_instruction[j + 1] = assemblyL1[i][1];
+					msa3_instruction[j + 1] = assemblyL1[i].operands[0];
 					break;
 				case msa3_slot::operand2:
-					msa3_instruction[j + 1] = assemblyL1[i][2];
+					msa3_instruction[j + 1] = assemblyL1[i].operands[1];
 					break;
 				case msa3_slot::operand3:
-					msa3_instruction[j + 1] = assemblyL1[i][3];
+					msa3_instruction[j + 1] = assemblyL1[i].operands[2];
 					break;
 				case msa3_slot::eight:
 					msa3_instruction[j + 1] = "8";
@@ -143,7 +142,7 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 		}
 	}
 
-	// before_msa3の0~15を0~Fに変換するなどしてcomplete_msa3に保存し結果をreturnする
+	// before_msa3の0~15を0~Fに変換するなどして complete_msa3に保存し結果をreturnする
 	for (int i = 0; i < before_msa3.size(); i++)
 	{
 		complete_msa3.push_back(

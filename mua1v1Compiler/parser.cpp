@@ -155,7 +155,7 @@ std::string source_parser::resolve_operand(const std::string& register_number)
 			error_mes = "数値が255より大きいです。0から255の範囲内にしてください。場所は" + tokens[position + 1] + "です。";
 			return "";
 		}
-		output.push_back({ "imm", register_number, tokens[position] });
+		output.push_back({ mnemonic::imm, { register_number, tokens[position] } });
 		one_output.push_back(register_number);
 		return register_number;
 	}
@@ -178,7 +178,7 @@ std::string source_parser::resolve_operand(const std::string& register_number)
 				error_mes = "インプットポート番号は0から15までです。場所は" + tokens[position + 1] + "です。";
 				return "";
 			}
-			output.push_back({ "input", register_number, std::to_string(std::stoi(tokens[position])) });
+			output.push_back({ mnemonic::input, { register_number, std::to_string(std::stoi(tokens[position])) } });
 			one_output.push_back(register_number);
 			return register_number;
 		}

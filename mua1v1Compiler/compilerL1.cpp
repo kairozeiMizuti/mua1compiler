@@ -12,7 +12,7 @@
 
 #include <iostream>
 
-std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_ed_code, std::string& error_mes)
+std::vector<instruction> compilerL1(std::vector<std::string> lexer_ed_code, std::string& error_mes)
 {
 	// トークン列をアセンブリL3に変換するパーサ
 	source_parser parser(lexer_ed_code, error_mes);
@@ -111,15 +111,15 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 				// 1つ目の演算対象が数値なら即値レジスタ0をそのまま使う
 				if (string_to_int_check(lexer_ed_code[parser.position]))
 				{
-					parser.output.push_back({ "add", parser.one_output[0], "0", "-1" });
+					parser.output.push_back({ mnemonic::add, { parser.one_output[0], "0", "-1" } });
 				}
 				else
 				{
-					parser.output.push_back({ "add", parser.one_output[0], parser.one_output[1], "-1" });
+					parser.output.push_back({ mnemonic::add, { parser.one_output[0], parser.one_output[1], "-1" } });
 				}
 				if (output_port)
 				{
-					parser.output.push_back({ "output", output_port_num, "0" });
+					parser.output.push_back({ mnemonic::output, { output_port_num, "0" } });
 				}
 				break;
 			}
@@ -128,10 +128,10 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 			if (!math_operator_from_string(lexer_ed_code[parser.position]))
 			{
 				// 演算記号がなかったためここまでで1つの命令として処理する
-				parser.output.push_back({ "add", parser.one_output[0], parser.one_output[1], "-1" });
+				parser.output.push_back({ mnemonic::add, { parser.one_output[0], parser.one_output[1], "-1" } });
 				if (output_port)
 				{
-					parser.output.push_back({ "output", output_port_num, "0" });
+					parser.output.push_back({ mnemonic::output, { output_port_num, "0" } });
 				}
 				// 演算子の位置まで進んだので1つ戻して次の命令として処理する
 				parser.position -= 2;
@@ -156,60 +156,60 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 			switch (operation)
 			{
 			case math_operator::add:
-				parser.output.push_back({ "add", parser.one_output[0], parser.one_output[1], parser.one_output[2] });
+				parser.output.push_back({ mnemonic::add, { parser.one_output[0], parser.one_output[1], parser.one_output[2] } });
 				break;
 			case math_operator::sub:
-				parser.output.push_back({ "sub", parser.one_output[0], parser.one_output[1], parser.one_output[2] });
+				parser.output.push_back({ mnemonic::sub, { parser.one_output[0], parser.one_output[1], parser.one_output[2] } });
 				break;
 			case math_operator::mul:
-				parser.output.push_back({ "mul", parser.one_output[0], parser.one_output[1], parser.one_output[2] });
+				parser.output.push_back({ mnemonic::mul, { parser.one_output[0], parser.one_output[1], parser.one_output[2] } });
 				break;
 			case math_operator::div:
-				parser.output.push_back({ "div", parser.one_output[0], parser.one_output[1], parser.one_output[2] });
+				parser.output.push_back({ mnemonic::div, { parser.one_output[0], parser.one_output[1], parser.one_output[2] } });
 				break;
 			case math_operator::mod:
-				parser.output.push_back({ "mod", parser.one_output[0], parser.one_output[1], parser.one_output[2] });
+				parser.output.push_back({ mnemonic::mod, { parser.one_output[0], parser.one_output[1], parser.one_output[2] } });
 				break;
 			// a or b は nand で作らないと直接計算できないため nand(a,a) と nand(b,b) で反転して nand に掛ける
 			case math_operator::or_:
-				parser.output.push_back({ "nand", "2", parser.one_output[1], parser.one_output[1] });
-				parser.output.push_back({ "nand", "3", parser.one_output[2], parser.one_output[2] });
-				parser.output.push_back({ "nand", parser.one_output[0], "2", "3"});
+				parser.output.push_back({ mnemonic::nand, { "2", parser.one_output[1], parser.one_output[1] } });
+				parser.output.push_back({ mnemonic::nand, { "3", parser.one_output[2], parser.one_output[2] } });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], "2", "3"} });
 				break;
 			// a nor b は a or b の結果を反転する
 			case math_operator::nor:
-				parser.output.push_back({ "nand", "2", parser.one_output[1], parser.one_output[1] });
-				parser.output.push_back({ "nand", "3", parser.one_output[2], parser.one_output[2] });
-				parser.output.push_back({ "nand", parser.one_output[0], "2", "3" });
-				parser.output.push_back({ "nand", parser.one_output[0], parser.one_output[0], parser.one_output[0] });
+				parser.output.push_back({ mnemonic::nand, { "2", parser.one_output[1], parser.one_output[1] } });
+				parser.output.push_back({ mnemonic::nand, { "3", parser.one_output[2], parser.one_output[2] } });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], "2", "3" } });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], parser.one_output[0], parser.one_output[0] } });
 				break;
 			// a xor b は nand を4つ使った回路で実現する
 			case math_operator::xor_:
-				parser.output.push_back({ "nand", "2", parser.one_output[1], parser.one_output[2] });
-				parser.output.push_back({ "nand", "3", parser.one_output[1], "2"});
-				parser.output.push_back({ "nand", "2", parser.one_output[2], "2"});
-				parser.output.push_back({ "nand", parser.one_output[0], "2", "3" });
+				parser.output.push_back({ mnemonic::nand, { "2", parser.one_output[1], parser.one_output[2] } });
+				parser.output.push_back({ mnemonic::nand, { "3", parser.one_output[1], "2"} });
+				parser.output.push_back({ mnemonic::nand, { "2", parser.one_output[2], "2"} });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], "2", "3" } });
 				break;
 			// a xnor b は a xor b の結果を反転する
 			case math_operator::xnor:
-				parser.output.push_back({ "nand", "2", parser.one_output[1], parser.one_output[2] });
-				parser.output.push_back({ "nand", "3", parser.one_output[1], "2" });
-				parser.output.push_back({ "nand", "2", parser.one_output[2], "2" });
-				parser.output.push_back({ "nand", parser.one_output[0], "2", "3" });
-				parser.output.push_back({ "nand", parser.one_output[0], parser.one_output[0], parser.one_output[0] });
+				parser.output.push_back({ mnemonic::nand, { "2", parser.one_output[1], parser.one_output[2] } });
+				parser.output.push_back({ mnemonic::nand, { "3", parser.one_output[1], "2" } });
+				parser.output.push_back({ mnemonic::nand, { "2", parser.one_output[2], "2" } });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], "2", "3" } });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], parser.one_output[0], parser.one_output[0] } });
 				break;
 			// a and b は nand(a,b) の結果を反転する
 			case math_operator::and_:
-				parser.output.push_back({ "nand", parser.one_output[0], parser.one_output[1], parser.one_output[2] });
-				parser.output.push_back({ "nand", parser.one_output[0], parser.one_output[0], parser.one_output[0] });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], parser.one_output[1], parser.one_output[2] } });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], parser.one_output[0], parser.one_output[0] } });
 				break;
 			case math_operator::nand:
-				parser.output.push_back({ "nand", parser.one_output[0], parser.one_output[1], parser.one_output[2] });
+				parser.output.push_back({ mnemonic::nand, { parser.one_output[0], parser.one_output[1], parser.one_output[2] } });
 				break;
 			}
 			if (output_port)
 			{
-				parser.output.push_back({ "output", output_port_num, "0" });
+				parser.output.push_back({ mnemonic::output, { output_port_num, "0" } });
 			}
 			continue;
 		}
@@ -279,28 +279,28 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 			switch (*comparison)
 			{
 			case comparison_operator::equal:
-				parser.output.push_back({ "sub", "-1", parser.one_output[0], parser.one_output[1] });
-				parser.output.push_back({ "if", "z", parser.one_output[2] });
+				parser.output.push_back({ mnemonic::sub, { "-1", parser.one_output[0], parser.one_output[1] } });
+				parser.output.push_back({ mnemonic::if_, { "z", parser.one_output[2] } });
 				break;
 			case comparison_operator::not_equal:
-				parser.output.push_back({ "sub", "-1", parser.one_output[0], parser.one_output[1] });
-				parser.output.push_back({ "if", "nz", parser.one_output[2] });
+				parser.output.push_back({ mnemonic::sub, { "-1", parser.one_output[0], parser.one_output[1] } });
+				parser.output.push_back({ mnemonic::if_, { "nz", parser.one_output[2] } });
 				break;
 			case comparison_operator::greater:
-				parser.output.push_back({ "sub", "-1", parser.one_output[1], parser.one_output[0] });
-				parser.output.push_back({ "if", "nc", parser.one_output[2] });
+				parser.output.push_back({ mnemonic::sub, { "-1", parser.one_output[1], parser.one_output[0] } });
+				parser.output.push_back({ mnemonic::if_, { "nc", parser.one_output[2] } });
 				break;
 			case comparison_operator::greater_equal:
-				parser.output.push_back({ "sub", "-1", parser.one_output[0], parser.one_output[1] });
-				parser.output.push_back({ "if", "c", parser.one_output[2] });
+				parser.output.push_back({ mnemonic::sub, { "-1", parser.one_output[0], parser.one_output[1] } });
+				parser.output.push_back({ mnemonic::if_, { "c", parser.one_output[2] } });
 				break;
 			case comparison_operator::less:
-				parser.output.push_back({ "sub", "-1", parser.one_output[0], parser.one_output[1] });
-				parser.output.push_back({ "if", "nc", parser.one_output[2] });
+				parser.output.push_back({ mnemonic::sub, { "-1", parser.one_output[0], parser.one_output[1] } });
+				parser.output.push_back({ mnemonic::if_, { "nc", parser.one_output[2] } });
 				break;
 			case comparison_operator::less_equal:
-				parser.output.push_back({ "sub", "-1", parser.one_output[1], parser.one_output[0] });
-				parser.output.push_back({ "if", "c", parser.one_output[2] });
+				parser.output.push_back({ mnemonic::sub, { "-1", parser.one_output[1], parser.one_output[0] } });
+				parser.output.push_back({ mnemonic::if_, { "c", parser.one_output[2] } });
 				break;
 			}
 			continue;
@@ -322,7 +322,7 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 				return {};
 			}
 			parser.one_output.push_back(std::to_string(*label_number));
-			parser.output.push_back({ "jump", parser.one_output[0] });
+			parser.output.push_back({ mnemonic::jump, { parser.one_output[0] } });
 			continue;
 		}
 
@@ -338,21 +338,22 @@ std::vector<std::vector<std::string>> compilerL1(std::vector<std::string> lexer_
 			const std::optional<int> label_number = source_parser::find_number(parser.label_list, lexer_ed_code[parser.position]);
 			if (label_number)
 			{
-				parser.output.push_back({ "label", std::to_string(*label_number) });
+				parser.output.push_back({ mnemonic::label, { std::to_string(*label_number) } });
 			}
 			continue;
 		}
 	}
 
 	// 命令の最後にCPUを停止させるhalt命令を入れて書き込まれていないROM領域を実行しないようにする
-	parser.output.push_back({ "halt" });
+	parser.output.push_back({ mnemonic::halt });
 
 	std::cout << "complete_assemblyL3の中身\n";
-	for (int i = 0; i < parser.output.size(); i++)
+	for (const auto& inst : parser.output)
 	{
-		for (int j = 0; j < parser.output[i].size(); j++)
+		const std::vector<std::string> strings = strings_from_instruction(inst);
+		for (const auto& s : strings)
 		{
-			std::cout << parser.output[i][j] << " ";
+			std::cout << s << " ";
 		}
 		std::cout << "\n";
 	}

@@ -170,7 +170,7 @@ int main(int argc, char* argv[]) try
     // 字句解析を行った後のコード
     std::vector<std::string> lexer_ed = lexer(input_data);
 
-    std::vector<std::vector<std::string>> assemblyL3 = compilerL1(lexer_ed, error_mes);
+    std::vector<instruction> assemblyL3 = compilerL1(lexer_ed, error_mes);
 
     writeERROR(error_mes);
 
@@ -182,9 +182,9 @@ int main(int argc, char* argv[]) try
         return 1;
     }
 
-    std::vector<std::vector<std::vector<std::string>>> assemblyL2 = assemblerL3(assemblyL3);
+    std::vector<allocated_instruction> assemblyL2 = assemblerL3(assemblyL3);
 
-    std::vector<std::vector<std::string>> assemblyL1 = assemblerL2(assemblyL2);
+    std::vector<instruction> assemblyL1 = assemblerL2(assemblyL2);
 
     // アセンブリL1からmsa3(16進数)に変換後のコード
     std::vector<std::string> msa3 = assemblerL1(assemblyL1);
