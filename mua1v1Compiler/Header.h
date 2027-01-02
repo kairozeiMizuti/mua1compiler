@@ -2,16 +2,12 @@
 
 #include <string>
 #include <vector>
-#include <stdexcept>
 
 // アセンブリ命令の型定義
 #include "instruction.h"
 
 // CPU仕様
 #include "cpu_spec.h"
-
-#ifndef HEADER_H
-#define HEADER_H
 
 std::vector<std::string> lexer(std::vector<std::string>);
 
@@ -31,5 +27,3 @@ bool string_to_int_check(std::string);
 
 // 0~15を0~Fに変換する
 std::string four_bit_DEC_to_HEX(std::string);
-
-#endif

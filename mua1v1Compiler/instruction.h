@@ -2,14 +2,13 @@
 //
 // ニーモニック、msa3オペコード、分岐条件、mua1の演算子と比較記号の列挙型と
 // 命令を1つのビット列として定義するエンコーディングテーブルをここに置く
-// 命令の本体は文字列のままパイプラインを流れるため、文字列との対応を一元管理する
+// 命令は instruction 構造体で表し、文字列との対応もここで一元管理する
 
 #pragma once
 
 #include <string>
 #include <vector>
 #include <array>
-#include <cstdint>
 #include <stdexcept>
 #include <optional>
 
@@ -229,41 +228,6 @@ std::string msa3_opcode_to_string(msa3_opcode opcode);
 // 命令のオペランドの数を調べる
 // オペランドの役割がnoneではないオペランドの数が命令のオペランドの数
 std::size_t instruction_operand_count(mnemonic op);
-
-// 命令のオペランドの数を確認する
-inline void check_instruction_size(const std::vector<std::string>& instruction)
-{
-    if (instruction.empty())
-    {
-        throw std::invalid_argument("命令が空です。");
-    }
-    // 命令の本体をニーモニックに変換する
-    const std::optional<mnemonic> op = mnemonic_from_string(instruction[0]);
-    if (!op)
-    {
-        throw std::invalid_argument("無効な命令です。対象の命令は " + instruction[0] + " です。");
-    }
-    // オペランドの数を調べる
-    const std::size_t required = instruction_operand_count(*op);
-    if (instruction.size() < required + 1)
-    {
-        throw std::invalid_argument("オペランドが不足しています。対象の命令は " + instruction[0] + " です。");
-    }
-}
-
-// 文字列の列から命令を組み立てる
-// 0番目がニーモニック 1番目以降がオペランド
-// オペランドは先頭から順に格納され最大3個
-inline instruction instruction_from_strings(const std::vector<std::string>& strings)
-{
-    instruction inst;
-    inst.op = mnemonic_from_string(strings[0]).value_or(mnemonic::dummy);
-    for (std::size_t i = 1; i < strings.size() && i <= 3; i++)
-    {
-        inst.operands[i - 1] = strings[i];
-    }
-    return inst;
-}
 
 // 命令を文字列の列に変換する
 // ニーモニックの次に埋まっているオペランドを順に並べる
