@@ -228,7 +228,7 @@ void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double
 					existence = true;
 				}
 			}
-			if (not existence)
+			if (!existence)
 			{
 				asmL2_block.instruction[i].after_exe_reg[j] = asmL2_block.instruction[i].before_exe_reg[j];
 			}
