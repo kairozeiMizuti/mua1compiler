@@ -17,71 +17,25 @@
 // 0~Fを0000~1111に変換する
 std::array<int, 4> four_bit_HEX_to_BIN(std::string hex)
 {
-    if ("0" == hex)
+    // 16進数1桁を10進数の値にする
+    int value = -1;
+    if (1 == hex.size())
     {
-        return std::array<int, 4> { 0, 0, 0, 0 };
+        if ('0' <= hex[0] && hex[0] <= '9')
+        {
+            value = hex[0] - '0';
+        }
+        else if ('A' <= hex[0] && hex[0] <= 'F')
+        {
+            value = hex[0] - 'A' + 10;
+        }
     }
-    else if ("1" == hex)
+    if (-1 == value)
     {
-        return std::array<int, 4> { 0, 0, 0, 1 };
+        throw std::invalid_argument("4ビットの16進数として無効な値です。対象の値は " + hex + " です。");
     }
-    else if ("2" == hex)
-    {
-        return std::array<int, 4> { 0, 0, 1, 0 };
-    }
-    else if ("3" == hex)
-    {
-        return std::array<int, 4> { 0, 0, 1, 1 };
-    }
-    else if ("4" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 0, 0 };
-    }
-    else if ("5" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 0, 1 };
-    }
-    else if ("6" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 1, 0 };
-    }
-    else if ("7" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 1, 1 };
-    }
-    else if ("8" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 0, 0 };
-    }
-    else if ("9" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 0, 1 };
-    }
-    else if ("A" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 1, 0 };
-    }
-    else if ("B" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 1, 1 };
-    }
-    else if ("C" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 0, 0 };
-    }
-    else if ("D" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 0, 1 };
-    }
-    else if ("E" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 1, 0 };
-    }
-    else if ("F" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 1, 1 };
-    }
-    throw std::invalid_argument("4ビットの16進数として無効な値です。対象の値は " + hex + " です。");
+    // 上位ビットから順に1ビットずつ取り出す
+    return std::array<int, 4> { (value >> 3) & 1, (value >> 2) & 1, (value >> 1) & 1, value & 1 };
 }
 
 // 0~Fの16進数2桁から2進数8桁に変換する
