@@ -32,6 +32,16 @@ std::vector<std::string> lexer(std::vector<std::string> source_code)
     std::array<char, 15> token_trigger1 = { ',' , '+', '-' , '*' , '/' , '%' , '(' , ')' , '{' , '}' , '[' , ']' , '=' , '>' , '<' };
     std::array<std::string, 4> token_trigger2 = { "==" , "!=" , ">=" , "<=" };
 
+    // 溜まっているトークンを出力する
+    auto flush_token = [&](int position)
+    {
+        if ("" != token)
+        {
+            lexer_ed.push_back(token);
+            lexer_ed.push_back(one_char_place[position - token.size()]);
+            token = "";
+        }
+    };
 
     // 1文字ずつ分割して文字と場所を入れてく
     for (int i = 0; i < source_code.size(); i++)
@@ -62,12 +72,7 @@ std::vector<std::string> lexer(std::vector<std::string> source_code)
 
         if (' ' == one_char[i])
         {
-            if ("" != token)
-            {
-                lexer_ed.push_back(token);
-                lexer_ed.push_back(one_char_place[i - token.size()]);
-                token = "";
-            }
+            flush_token(i);
             token_hit = true;
         }
         if (token_hit)
@@ -81,12 +86,7 @@ std::vector<std::string> lexer(std::vector<std::string> source_code)
                 char two_char[] = {one_char[i], one_char[i + 1]};
                 if (token_trigger2[j] == std::string(two_char, 2))
                 {
-                    if ("" != token)
-                    {
-                        lexer_ed.push_back(token);
-                        lexer_ed.push_back(one_char_place[i - token.size()]);
-                        token = "";
-                    }
+                    flush_token(i);
                     lexer_ed.push_back(token_trigger2[j]);
                     lexer_ed.push_back(one_char_place[i]);
                     token_hit = true;
@@ -103,12 +103,7 @@ std::vector<std::string> lexer(std::vector<std::string> source_code)
         {
             if (token_trigger1[j] == one_char[i])
             {
-                if ("" != token)
-                {
-                    lexer_ed.push_back(token);
-                    lexer_ed.push_back(one_char_place[i - token.size()]);
-                    token = "";
-                }
+                flush_token(i);
                 lexer_ed.push_back(std::string(1, token_trigger1[j]));
                 lexer_ed.push_back(one_char_place[i]);
                 token_hit = true;
