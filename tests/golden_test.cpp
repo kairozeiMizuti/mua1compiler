@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <algorithm>
 #include <filesystem>
 #include <sstream>
 #include <stdexcept>
@@ -166,6 +167,31 @@ void write_file_bytes(const fs::path& path, const std::string& data)
 	file.write(data.data(), data.size());
 }
 
+// ファイルを行ごとに読み込む
+// 改行は取り除かれて各行は改行なしで格納される
+std::vector<std::string> read_lines(const fs::path& path)
+{
+	std::vector<std::string> lines;
+	std::ifstream file(path);
+	std::string line;
+	while (std::getline(file, line))
+	{
+		lines.push_back(line);
+	}
+	return lines;
+}
+
+// 行をファイルに書き出す
+// 行の区切りはLF
+void write_lines(const fs::path& path, const std::vector<std::string>& lines)
+{
+	std::ofstream file(path);
+	for (const auto& line : lines)
+	{
+		file << line << '\n';
+	}
+}
+
 // 実行したexeの位置から遡ってリポジトリのルートを探す
 fs::path find_repo_root()
 {
@@ -215,7 +241,6 @@ artifacts collect_artifacts(const sample& item, const fs::path& compiler, const 
 
 	fs::path source = repo_root / "mua1v1_Sample" / utf8_to_wide(item.source);
 	fs::path csv_path = work_dir / "output.csv";
-	fs::path mcfunction_path = work_dir / "output.mcfunction";
 
 	// mua1ソースコードをコンパイルする
 	process_result compile = run_process(compiler, { source, csv_path }, work_dir);
@@ -223,19 +248,38 @@ artifacts collect_artifacts(const sample& item, const fs::path& compiler, const 
 	result.push_back({ "compile.stdout", normalize(compile.standard_output) });
 	result.push_back({ "compile.stderr", normalize(compile.error_output) });
 
-	// コンパイルが成功したらmcfunctionに変換する
+	// コンパイルが成功したらROMの配置方向の組み合わせごとにmcfunctionに変換する
 	if (fs::exists(csv_path))
 	{
 		result.push_back({ "output.csv", normalize(read_file_bytes(csv_path)) });
 
-		process_result convert = run_process(converter, { csv_path, mcfunction_path }, work_dir);
-		result.push_back({ "convert.exit", std::to_string(convert.exit_code) + "\n" });
-		result.push_back({ "convert.stdout", normalize(convert.standard_output) });
-		result.push_back({ "convert.stderr", normalize(convert.error_output) });
-
-		if (fs::exists(mcfunction_path))
+		// コンパイラが書き出す方向ヘッダー行を置き換えて配置方向を網羅する
+		const std::vector<std::string> directions = {
+			"+X,+Z", "+X,-Z", "-X,+Z", "-X,-Z",
+			"+Z,+X", "+Z,-X", "-Z,+X", "-Z,-X",
+		};
+		const std::vector<std::string> csv_lines = read_lines(csv_path);
+		for (const auto& dir : directions)
 		{
-			result.push_back({ "output.mcfunction", normalize(read_file_bytes(mcfunction_path)) });
+			// ファイル名に使う方向はカンマを省く
+			std::string dir_name = dir;
+			dir_name.erase(std::remove(dir_name.begin(), dir_name.end(), ','), dir_name.end());
+
+			// 方向ヘッダー行を置き換えた変換用CSVを作る
+			std::vector<std::string> dir_csv_lines = csv_lines;
+			dir_csv_lines[1] = dir;
+			fs::path dir_csv = work_dir / ("csv_" + dir_name + ".csv");
+			write_lines(dir_csv, dir_csv_lines);
+
+			fs::path dir_mcfunction = work_dir / ("mcfunction_" + dir_name + ".mcfunction");
+			process_result convert = run_process(converter, { dir_csv, dir_mcfunction }, work_dir);
+			result.push_back({ "convert_" + dir_name + ".exit", std::to_string(convert.exit_code) + "\n" });
+			result.push_back({ "convert_" + dir_name + ".stderr", normalize(convert.error_output) });
+
+			if (fs::exists(dir_mcfunction))
+			{
+				result.push_back({ "mcfunction_" + dir_name + ".mcfunction", normalize(read_file_bytes(dir_mcfunction)) });
+			}
 		}
 	}
 
