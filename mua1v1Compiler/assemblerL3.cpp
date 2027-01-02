@@ -41,7 +41,7 @@ struct frequently_used_registers
 };
 
 // エンコーディングから命令の役割を取り出す
-// labelとダミー命令はエンコーディングを持たないため noneを返す
+// labelとダミー命令はエンコーディングを持たないためnoneを返す
 static instruction_encoding encoding_of(mnemonic op)
 {
 	const std::optional<instruction_encoding> encoding = instruction_encoding_of(op);
@@ -82,6 +82,121 @@ static bool uses_second_read_operand(mnemonic op)
 static bool uses_third_read_operand(mnemonic op)
 {
 	return operand_role::read_register == encoding_of(op).role3;
+}
+
+// 命令列をジャンプ系の命令とラベルの境界でブロックに分割する
+static std::vector<assemblyL2_block> split_into_blocks(const std::vector<instruction>& assemblyL2)
+{
+	// ブロックに分割した内容を入れる
+	std::vector<assemblyL2_block> asmL2_block_list = {};
+
+	// 分割中のブロック
+	assemblyL2_block asmL2_block = {};
+
+	// 今のブロックのラベル
+	int now_block_label = -1;
+
+	// ジャンプ系の命令とラベルで別のブロックに分割する
+	for (int i = 0; i < assemblyL2.size(); i++)
+	{
+		check_instruction_size(assemblyL2[i]);
+		// ジャンプ系の命令はブロックの区切り
+		const mnemonic op = assemblyL2[i].op;
+		if (mnemonic::if_ == op || mnemonic::jump == op)
+		{
+			asmL2_block.instruction.push_back(allocated_instruction{ assemblyL2[i], empty_registers(), empty_registers() });
+			asmL2_block.label = now_block_label;
+			asmL2_block_list.push_back(asmL2_block);
+			asmL2_block = {};
+			now_block_label = -1;
+		}
+		else if (mnemonic::label == op)
+		{
+			if (0 != asmL2_block.instruction.size())
+			{
+				// ブロックの最後に空白の命令を用意して最後の命令の処理が完了した後にブロック移動のためのレジスタ管理が行われるようにする
+				asmL2_block.instruction.push_back(allocated_instruction{ instruction{ mnemonic::dummy }, empty_registers(), empty_registers() });
+				asmL2_block.label = now_block_label;
+				asmL2_block_list.push_back(asmL2_block);
+				asmL2_block = {};
+			}
+			asmL2_block.instruction.push_back(allocated_instruction{ assemblyL2[i], empty_registers(), empty_registers() });
+			now_block_label = std::stoi(assemblyL2[i].operands[0]);
+		}
+		else
+		{
+			asmL2_block.instruction.push_back(allocated_instruction{ assemblyL2[i], empty_registers(), empty_registers() });
+		}
+	}
+	if (0 != asmL2_block.instruction.size())
+	{
+		asmL2_block.label = now_block_label;
+		asmL2_block_list.push_back(asmL2_block);
+		asmL2_block = {};
+	}
+
+	return asmL2_block_list;
+}
+
+// ブロックの繋がりを調べる
+// 各ブロックから行く可能性のあるブロックと来る可能性のあるブロックの番号を記録する
+static void link_blocks(std::vector<assemblyL2_block>& asmL2_block_list)
+{
+	// 自分のブロックからどのブロックに移動する可能性があるか調べる
+	for (int i = 0; i < asmL2_block_list.size(); i++)
+	{
+		// 今のブロックの最後の命令のニーモニック
+		const mnemonic last_op = asmL2_block_list[i].instruction.back().inst.op;
+
+		// 最初に入れる自分の次のブロック番号(次のブロックが存在しない場合は-1)
+		int next_block_num = -1;
+		if (i < asmL2_block_list.size() - 1 && mnemonic::jump != last_op)
+		{
+			asmL2_block_list[i].out_block_num.push_back(i + 1);
+			next_block_num = i + 1;
+		}
+		if (mnemonic::if_ == last_op)
+		{
+			for (int j = 0; j < asmL2_block_list.size(); j++)
+			{
+				const mnemonic target_op = asmL2_block_list[j].instruction[0].inst.op;
+				if (mnemonic::label == target_op &&
+					asmL2_block_list[i].instruction.back().inst.operands[1] == asmL2_block_list[j].instruction[0].inst.operands[0] &&
+					next_block_num != j)
+				{
+					asmL2_block_list[i].out_block_num.push_back(j);
+				}
+			}
+		}
+		else if (mnemonic::jump == last_op)
+		{
+			for (int j = 0; j < asmL2_block_list.size(); j++)
+			{
+				const mnemonic target_op = asmL2_block_list[j].instruction[0].inst.op;
+				if (mnemonic::label == target_op &&
+					asmL2_block_list[i].instruction.back().inst.operands[0] == asmL2_block_list[j].instruction[0].inst.operands[0] &&
+					next_block_num != j)
+				{
+					asmL2_block_list[i].out_block_num.push_back(j);
+				}
+			}
+		}
+	}
+
+	// どのブロックから自分のブロックに移動する可能性があるか調べる
+	for (int i = 0; i < asmL2_block_list.size(); i++)
+	{
+		for (int j = 0; j < asmL2_block_list.size(); j++)
+		{
+			for (int k = 0; k < asmL2_block_list[j].out_block_num.size(); k++)
+			{
+				if (i == asmL2_block_list[j].out_block_num[k])
+				{
+					asmL2_block_list[i].in_block_num.push_back(j);
+				}
+			}
+		}
+	}
 }
 
 // ブロック内のレジスタ割り当てを決定する
@@ -284,120 +399,12 @@ void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double
 	}
 }
 
-
-std::vector<allocated_instruction> assemblerL3(std::vector<instruction> assemblyL2)
+// ブロック全体を繰り返してレジスタ割り当てを決定する
+// 試行回数を増やすごとに最後の変数を優先する度合いが強くなる
+static void allocate_registers(std::vector<assemblyL2_block>& asmL2_block_list)
 {
-	// 変換後のアセンブリL2を入れる
-	std::vector<allocated_instruction> complete_assemblyL2 = {};
-
-	// ブロックに分割した内容を入れる
-	std::vector<assemblyL2_block> asmL2_block_list = {};
-
-	// 分割中のブロック
-	assemblyL2_block asmL2_block = {};
-
-	// 今のブロックのラベル
-	int now_block_label = -1;
-
-	// ジャンプ系の命令とlabelで別のブロックに分割する
-	for (int i = 0; i < assemblyL2.size(); i++)
-	{
-		check_instruction_size(assemblyL2[i]);
-		// ジャンプ系の命令はブロックの区切り
-		const mnemonic op = assemblyL2[i].op;
-		if (mnemonic::if_ == op || mnemonic::jump == op)
-		{
-			asmL2_block.instruction.push_back(allocated_instruction{ assemblyL2[i], empty_registers(), empty_registers() });
-			asmL2_block.label = now_block_label;
-			asmL2_block_list.push_back(asmL2_block);
-			asmL2_block = {};
-			now_block_label = -1;
-		}
-		else if (mnemonic::label == op)
-		{
-			if (0 != asmL2_block.instruction.size())
-			{
-				// ブロックの最後に空白の命令を用意して最後の命令の処理が完了した後にブロック移動のためのレジスタ管理が行われるようにする
-				asmL2_block.instruction.push_back(allocated_instruction{ instruction{ mnemonic::dummy }, empty_registers(), empty_registers() });
-				asmL2_block.label = now_block_label;
-				asmL2_block_list.push_back(asmL2_block);
-				asmL2_block = {};
-			}
-			asmL2_block.instruction.push_back(allocated_instruction{ assemblyL2[i], empty_registers(), empty_registers() });
-			now_block_label = std::stoi(assemblyL2[i].operands[0]);
-		}
-		else
-		{
-			asmL2_block.instruction.push_back(allocated_instruction{ assemblyL2[i], empty_registers(), empty_registers() });
-		}
-	}
-	if (0 != asmL2_block.instruction.size())
-	{
-		asmL2_block.label = now_block_label;
-		asmL2_block_list.push_back(asmL2_block);
-		asmL2_block = {};
-	}
-
-	// 自分のブロックからどのブロックに移動する可能性があるか調べる
-	for (int i = 0; i < asmL2_block_list.size(); i++)
-	{
-		// 今のブロックの最後の命令のニーモニック
-		const mnemonic last_op = asmL2_block_list[i].instruction.back().inst.op;
-
-		// 最初に入れる自分の次のブロック番号(次のブロックが存在しない場合は-1)
-		int next_block_num = -1;
-		if (i < asmL2_block_list.size() - 1 && mnemonic::jump != last_op)
-		{
-			asmL2_block_list[i].out_block_num.push_back(i + 1);
-			next_block_num = i + 1;
-		}
-		if (mnemonic::if_ == last_op)
-		{
-			for (int j = 0; j < asmL2_block_list.size(); j++)
-			{
-				const mnemonic target_op = asmL2_block_list[j].instruction[0].inst.op;
-				if (mnemonic::label == target_op &&
-					asmL2_block_list[i].instruction.back().inst.operands[1] == asmL2_block_list[j].instruction[0].inst.operands[0] &&
-					next_block_num != j)
-				{
-					asmL2_block_list[i].out_block_num.push_back(j);
-				}
-			}
-		}
-		else if (mnemonic::jump == last_op)
-		{
-			for (int j = 0; j < asmL2_block_list.size(); j++)
-			{
-				const mnemonic target_op = asmL2_block_list[j].instruction[0].inst.op;
-				if (mnemonic::label == target_op &&
-					asmL2_block_list[i].instruction.back().inst.operands[0] == asmL2_block_list[j].instruction[0].inst.operands[0] &&
-					next_block_num != j)
-				{
-					asmL2_block_list[i].out_block_num.push_back(j);
-				}
-			}
-		}
-	}
-
-	// どのブロックから自分のブロックに移動する可能性があるか調べる
-	for (int i = 0; i < asmL2_block_list.size(); i++)
-	{
-		for (int j = 0; j < asmL2_block_list.size(); j++)
-		{
-			for (int k = 0; k < asmL2_block_list[j].out_block_num.size(); k++)
-			{
-				if (i == asmL2_block_list[j].out_block_num[k])
-				{
-					asmL2_block_list[i].in_block_num.push_back(j);
-				}
-			}
-		}
-	}
-
-	// ここからレジスタ割り当て
-
 	// レジスタ割り当て試行回数
-	int number_of_register_allocations = 100;
+	const int number_of_register_allocations = 100;
 
 	for (int i = 0; i <= number_of_register_allocations; i++)
 	{
@@ -459,10 +466,12 @@ std::vector<allocated_instruction> assemblerL3(std::vector<instruction> assembly
 			block_register_allocation_assemblerL3(asmL2_block_list[j], static_cast<double>(i) / number_of_register_allocations);
 		}
 	}
+}
 
-	// ブロック間で移動する時、レジスタの中身が一致する部分だけレジスタ割り当ての値を残す
-	// それ以外はレジスタを空に設定し、ブロック間で移動する時にレジスタの整理を行えるようにする
-
+// ブロック間で移動する時レジスタの中身が一致する部分だけ残す
+// それ以外はレジスタを空に設定しブロック間で移動する時にレジスタの整理を行えるようにする
+static void reconcile_block_boundaries(std::vector<assemblyL2_block>& asmL2_block_list)
+{
 	// 変化があった
 	bool change = true;
 	while (change)
@@ -509,18 +518,11 @@ std::vector<allocated_instruction> assemblerL3(std::vector<instruction> assembly
 			}
 		}
 	}
+}
 
-	// 命令と実行前後のレジスタの中身になるように complete_assemblyL2を作る
-
-	for (int i = 0; i < asmL2_block_list.size(); i++)
-	{
-		for (int j = 0; j < asmL2_block_list[i].instruction.size(); j++)
-		{
-			complete_assemblyL2.push_back(asmL2_block_list[i].instruction[j]);
-		}
-	}
-
-
+// ブロック分割とレジスタ割り当ての結果をデバッグ出力する
+static void dump_blocks(const std::vector<assemblyL2_block>& asmL2_block_list)
+{
 	for (int i = 0; i < asmL2_block_list.size(); i++)
 	{
 		std::cout << "ここからブロック" << i << "の情報\n";
@@ -560,7 +562,35 @@ std::vector<allocated_instruction> assemblerL3(std::vector<instruction> assembly
 		}
 		std::cout << "\n\n";
 	}
+}
 
+std::vector<allocated_instruction> assemblerL3(std::vector<instruction> assemblyL2)
+{
+	// 命令列をブロックに分割する
+	std::vector<assemblyL2_block> asmL2_block_list = split_into_blocks(assemblyL2);
+
+	// ブロックの繋がりを調べる
+	link_blocks(asmL2_block_list);
+
+	// レジスタ割り当てを決定する
+	allocate_registers(asmL2_block_list);
+
+	// ブロック境界のレジスタを整理する
+	reconcile_block_boundaries(asmL2_block_list);
+
+	// 結果をデバッグ出力する
+	dump_blocks(asmL2_block_list);
+
+	// 変換後のアセンブリL2を入れる
+	// 各ブロックの命令と実行前後のレジスタの中身を順に並べる
+	std::vector<allocated_instruction> complete_assemblyL2 = {};
+	for (const auto& block : asmL2_block_list)
+	{
+		for (const auto& allocated : block.instruction)
+		{
+			complete_assemblyL2.push_back(allocated);
+		}
+	}
 
 	return complete_assemblyL2;
 }
