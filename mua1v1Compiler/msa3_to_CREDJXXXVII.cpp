@@ -48,6 +48,24 @@ std::array<int, 8> one_byte_HEX_to_BIN(std::array<std::string, 2> hex)
 }
 
 
+// msa3命令をカンマで分割する
+std::vector<std::string> split_instruction(std::string instruction)
+{
+    std::stringstream inst_stream(instruction);
+    std::string value;
+    std::vector<std::string> inst_vector;
+    while (std::getline(inst_stream, value, ','))
+    {
+        inst_vector.push_back(value);
+    }
+    if (inst_vector.size() != 4 || instruction.back() == ',')
+    {
+        throw std::invalid_argument("機械語命令が無効です。");
+    }
+    return inst_vector;
+}
+
+
 // メイン処理
 std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data)
 {
@@ -78,18 +96,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
     {
         // 0始まりで偶数番目のmsa3命令をカンマで別要素の配列にする
 
-        std::string instruction = input_data[i * 2];
-        std::stringstream inst_stream(instruction);
-        std::string value;
-        std::vector<std::string> inst_vector;
-        while (std::getline(inst_stream, value, ','))
-        {
-            inst_vector.push_back(value);
-        }
-        if (inst_vector.size() != 4 || instruction.back() == ',')
-        {
-            throw std::invalid_argument("機械語命令が無効です。");
-        }
+        std::vector<std::string> inst_vector = split_instruction(input_data[i * 2]);
 
         // 0始まりで偶数番目のmsa3命令の上位8bitを barrel に書き込む
 
@@ -109,18 +116,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
         // 奇数番目の行が存在するか確認する
         if ((1 != input_data.size() % 2) || (output_line != i + 1))
         {
-            std::string instruction = input_data[i * 2 + 1];
-            std::stringstream inst_stream(instruction);
-            std::string value;
-            std::vector<std::string> inst_vector;
-            while (std::getline(inst_stream, value, ','))
-            {
-                inst_vector.push_back(value);
-            }
-            if (inst_vector.size() != 4 || instruction.back() == ',')
-            {
-                throw std::invalid_argument("機械語命令が無効です。");
-            }
+            std::vector<std::string> inst_vector = split_instruction(input_data[i * 2 + 1]);
 
             // 0始まりで奇数番目のmsa3命令の上位8bitを barrel に書き込む
 
