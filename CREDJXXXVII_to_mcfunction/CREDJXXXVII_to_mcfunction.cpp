@@ -10,6 +10,7 @@
 #include <vector>
 #include <filesystem>
 #include <array>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <climits>
@@ -134,60 +135,75 @@ bool string_to_int_check(std::string str)
     }
 }
 
+// ROMの配置の軸
+enum class axis
+{
+    x,
+    z,
+};
+
+// ROMを伸ばす方向
+// 軸と向き(+1または-1)で表す
+struct direction
+{
+    // 伸びる軸
+    axis a = axis::x;
+    // 伸びる向き +1 または -1
+    int sign = 1;
+};
+
+// 方向の文字列を軸と向きに変換する
+// "+X"や"-Z"の形でなければnullopt
+static std::optional<direction> parse_direction(const std::string& str)
+{
+    if (2 != str.size())
+    {
+        return std::nullopt;
+    }
+    int sign = 0;
+    if ('+' == str[0])
+    {
+        sign = 1;
+    }
+    else if ('-' == str[0])
+    {
+        sign = -1;
+    }
+    else
+    {
+        return std::nullopt;
+    }
+    if ('X' == str[1])
+    {
+        return direction{ axis::x, sign };
+    }
+    if ('Z' == str[1])
+    {
+        return direction{ axis::z, sign };
+    }
+    return std::nullopt;
+}
+
 // 座標計算
-std::array<int, 2> pos_calculation(int line_number, std::string first_direction, int first_direction_limit, std::string second_direction, int x_start, long long x_step_move, int z_start, long long z_step_move)
+// 第1方向の軸が第1歩を、第2方向の軸が第2歩で進む
+// 第1方向と第2方向は異なる軸を指すためx座標とz座標のどちらを動かすかが一意に定まる
+std::array<int, 2> pos_calculation(int line_number, direction first_direction, int first_direction_limit, direction second_direction, int x_start, long long x_step_move, int z_start, long long z_step_move)
 {
     int first_direction_step = line_number % first_direction_limit;
     int second_direction_step = line_number / first_direction_limit;
     long long x_pos = 0;
     long long z_pos = 0;
-    if ("+X" == first_direction)
+    // 第1方向の軸がxならxを第1歩で、zならzを第1歩で進める
+    // もう片方の軸は第2方向の向きで第2歩分進める
+    if (axis::x == first_direction.a)
     {
-        x_pos = x_start + x_step_move * first_direction_step;
-        if ("+Z" == second_direction)
-        {
-            z_pos = z_start + z_step_move * second_direction_step;
-        }
-        else if ("-Z" == second_direction)
-        {
-            z_pos = z_start - z_step_move * second_direction_step;
-        }
+        x_pos = x_start + x_step_move * first_direction.sign * first_direction_step;
+        z_pos = z_start + z_step_move * second_direction.sign * second_direction_step;
     }
-    else if ("-X" == first_direction)
+    else
     {
-        x_pos = x_start - x_step_move * first_direction_step;
-        if ("+Z" == second_direction)
-        {
-            z_pos = z_start + z_step_move * second_direction_step;
-        }
-        else if ("-Z" == second_direction)
-        {
-            z_pos = z_start - z_step_move * second_direction_step;
-        }
-    }
-    else if ("+Z" == first_direction)
-    {
-        z_pos = z_start + z_step_move * first_direction_step;
-        if ("+X" == second_direction)
-        {
-            x_pos = x_start + x_step_move * second_direction_step;
-        }
-        else if ("-X" == second_direction)
-        {
-            x_pos = x_start - x_step_move * second_direction_step;
-        }
-    }
-    else if ("-Z" == first_direction)
-    {
-        z_pos = z_start - z_step_move * first_direction_step;
-        if ("+X" == second_direction)
-        {
-            x_pos = x_start + x_step_move * second_direction_step;
-        }
-        else if ("-X" == second_direction)
-        {
-            x_pos = x_start - x_step_move * second_direction_step;
-        }
+        z_pos = z_start + z_step_move * first_direction.sign * first_direction_step;
+        x_pos = x_start + x_step_move * second_direction.sign * second_direction_step;
     }
     if (x_pos < INT_MIN || x_pos > INT_MAX || z_pos < INT_MIN || z_pos > INT_MAX)
     {
@@ -344,11 +360,7 @@ int main(int argc, char* argv[]) try
     }
     for (int i = 0; i < 2; i++)
     {
-        if ("+X" == HEADER1[i] || "-X" == HEADER1[i] || "+Z" == HEADER1[i] || "-Z" == HEADER1[i])
-        {
-            continue;
-        }
-        else
+        if (!parse_direction(HEADER1[i]))
         {
             throw std::invalid_argument("方向の指定が無効です。");
         }
@@ -375,11 +387,12 @@ int main(int argc, char* argv[]) try
     int z_start_pos = std::stoi(HEADER0[2]);
 
     // 最初に伸ばす方角
-    std::string first_direction = HEADER1[0];
+    // 上の検証ですでに有効な方向のみ
+    direction first_direction = *parse_direction(HEADER1[0]);
 
     // 折り返す方角
-    std::string second_direction = HEADER1[1];
-    if (first_direction[1] == second_direction[1])
+    direction second_direction = *parse_direction(HEADER1[1]);
+    if (first_direction.a == second_direction.a)
     {
         throw std::invalid_argument("ROMの配置方向には異なる軸を指定してください。");
     }
