@@ -3,7 +3,6 @@
 // 0~Fのcsvで書かれたCREDJXXXVIIのプログラムを樽として設置できるmcfunctionファイルに変換します
 
 
-
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -122,15 +121,18 @@ void writeCSV(const std::vector<std::string>& data, const std::filesystem::path&
 // stringがintに変換可能ならtrueを返す
 bool string_to_int_check(std::string str)
 {
-    try {
+    try
+    {
         std::size_t pos = 0;
         std::stoi(str, &pos);
         return pos == str.size();
     }
-    catch (const std::invalid_argument& e) {
+    catch (const std::invalid_argument& e)
+    {
         return false;
     }
-    catch (const std::out_of_range& e) {
+    catch (const std::out_of_range& e)
+    {
         return false;
     }
 }
@@ -209,7 +211,7 @@ std::array<int, 2> pos_calculation(int line_number, direction first_direction, i
     {
         throw std::out_of_range("ROMの配置座標が範囲外です。");
     }
-    return std::array<int, 2> {static_cast<int>(x_pos), static_cast<int>(z_pos)};
+    return std::array<int, 2>{ static_cast<int>(x_pos), static_cast<int>(z_pos) };
 }
 
 // string をカンマの所で別要素の array にする
@@ -241,10 +243,22 @@ struct barrel_item_info
 // 信号強度と樽の中のアイテムの数の対応表
 // 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
 static const std::vector<barrel_item_info> barrel_item_table = {
-    { "0", "0" },  { "1", "4" },  { "2", "8" },  { "3", "12" },
-    { "4", "17" }, { "5", "21" }, { "6", "25" }, { "7", "29" },
-    { "8", "34" }, { "9", "38" }, { "A", "42" }, { "B", "46" },
-    { "C", "51" }, { "D", "55" }, { "E", "60" }, { "F", "64" },
+    { "0", "0" },
+    { "1", "4" },
+    { "2", "8" },
+    { "3", "12" },
+    { "4", "17" },
+    { "5", "21" },
+    { "6", "25" },
+    { "7", "29" },
+    { "8", "34" },
+    { "9", "38" },
+    { "A", "42" },
+    { "B", "46" },
+    { "C", "51" },
+    { "D", "55" },
+    { "E", "60" },
+    { "F", "64" },
 };
 
 // 樽の中のアイテムの数を計算する
@@ -262,7 +276,8 @@ std::string item_in_barrel(std::string signal_power)
 
 
 // メイン処理
-int main(int argc, char* argv[]) try
+int main(int argc, char* argv[])
+try
 {
     // 引数: 入力ファイル.csv 出力ファイル.mcfunction
     // 引数なしならファイル選択ダイアログを使う

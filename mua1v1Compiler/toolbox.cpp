@@ -10,15 +10,18 @@
 // stringがintに変換可能ならtrueを返す
 bool string_to_int_check(std::string str)
 {
-    try {
+    try
+    {
         std::size_t pos = 0;
         std::stoi(str, &pos);
         return pos == str.size();
     }
-    catch (const std::invalid_argument& e) {
+    catch (const std::invalid_argument& e)
+    {
         return false;
     }
-    catch (const std::out_of_range& e) {
+    catch (const std::out_of_range& e)
+    {
         return false;
     }
 }
@@ -35,10 +38,22 @@ struct four_bit_info
 // 0~15の10進数と16進数の対応表
 // 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
 static const std::vector<four_bit_info> four_bit_table = {
-    { "0", "0" }, { "1", "1" }, { "2", "2" }, { "3", "3" },
-    { "4", "4" }, { "5", "5" }, { "6", "6" }, { "7", "7" },
-    { "8", "8" }, { "9", "9" }, { "10", "A" }, { "11", "B" },
-    { "12", "C" }, { "13", "D" }, { "14", "E" }, { "15", "F" },
+    { "0", "0" },
+    { "1", "1" },
+    { "2", "2" },
+    { "3", "3" },
+    { "4", "4" },
+    { "5", "5" },
+    { "6", "6" },
+    { "7", "7" },
+    { "8", "8" },
+    { "9", "9" },
+    { "10", "A" },
+    { "11", "B" },
+    { "12", "C" },
+    { "13", "D" },
+    { "14", "E" },
+    { "15", "F" },
 };
 
 // 0~15を0~Fに変換する
@@ -72,189 +87,189 @@ struct mnemonic_info
 static const std::vector<mnemonic_info> mnemonic_info_table = {
     // 保存レジスタ 対象レジスタA 対象レジスタB
     { "add", mnemonic::add, {
-        .opcode = msa3_opcode::add,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::read_register,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand3,
-    } },
+                                .opcode = msa3_opcode::add,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::read_register,
+                                .role3 = operand_role::read_register,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::operand2,
+                                .slot3 = msa3_slot::operand3,
+                            } },
     // 保存レジスタ 対象レジスタA 対象レジスタB
     { "nand", mnemonic::nand, {
-        .opcode = msa3_opcode::nand,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::read_register,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand3,
-    } },
+                                  .opcode = msa3_opcode::nand,
+                                  .role1 = operand_role::write_register,
+                                  .role2 = operand_role::read_register,
+                                  .role3 = operand_role::read_register,
+                                  .slot1 = msa3_slot::operand1,
+                                  .slot2 = msa3_slot::operand2,
+                                  .slot3 = msa3_slot::operand3,
+                              } },
     // 保存レジスタ 対象レジスタA 対象レジスタB
     { "sub", mnemonic::sub, {
-        .opcode = msa3_opcode::sub,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::read_register,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand3,
-    } },
+                                .opcode = msa3_opcode::sub,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::read_register,
+                                .role3 = operand_role::read_register,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::operand2,
+                                .slot3 = msa3_slot::operand3,
+                            } },
     // 保存レジスタ 対象レジスタA 対象レジスタB
     { "mul", mnemonic::mul, {
-        .opcode = msa3_opcode::mul,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::read_register,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand3,
-    } },
+                                .opcode = msa3_opcode::mul,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::read_register,
+                                .role3 = operand_role::read_register,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::operand2,
+                                .slot3 = msa3_slot::operand3,
+                            } },
     // 保存レジスタ 対象レジスタA 対象レジスタB
     { "div", mnemonic::div, {
-        .opcode = msa3_opcode::div,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::read_register,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand3,
-    } },
+                                .opcode = msa3_opcode::div,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::read_register,
+                                .role3 = operand_role::read_register,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::operand2,
+                                .slot3 = msa3_slot::operand3,
+                            } },
     // 保存レジスタ 対象レジスタA 対象レジスタB
     { "mod", mnemonic::mod, {
-        .opcode = msa3_opcode::mod,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::read_register,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand3,
-    } },
+                                .opcode = msa3_opcode::mod,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::read_register,
+                                .role3 = operand_role::read_register,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::operand2,
+                                .slot3 = msa3_slot::operand3,
+                            } },
     // 保存レジスタ 対象レジスタ
     // 3番目のスロットの0はインクリメントを表す
     { "inc", mnemonic::inc, {
-        .opcode = msa3_opcode::inc_dec,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::zero,
-    } },
+                                .opcode = msa3_opcode::inc_dec,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::read_register,
+                                .role3 = operand_role::none,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::operand2,
+                                .slot3 = msa3_slot::zero,
+                            } },
     // 保存レジスタ 対象レジスタ
     // 3番目のスロットの8はデクリメントを表す
     { "dec", mnemonic::dec, {
-        .opcode = msa3_opcode::inc_dec,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::eight,
-    } },
+                                .opcode = msa3_opcode::inc_dec,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::read_register,
+                                .role3 = operand_role::none,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::operand2,
+                                .slot3 = msa3_slot::eight,
+                            } },
     // 保存レジスタ 即値 0~255
     // 即値は上位4ビットと下位4ビットに分けて格納する
     { "imm", mnemonic::imm, {
-        .opcode = msa3_opcode::imm,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::value,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::immediate_upper,
-        .slot3 = msa3_slot::immediate_lower,
-    } },
+                                .opcode = msa3_opcode::imm,
+                                .role1 = operand_role::write_register,
+                                .role2 = operand_role::value,
+                                .role3 = operand_role::none,
+                                .slot1 = msa3_slot::operand1,
+                                .slot2 = msa3_slot::immediate_upper,
+                                .slot3 = msa3_slot::immediate_lower,
+                            } },
     // 保存レジスタ レジスタのアドレス メモリアドレス用
     { "mem_load", mnemonic::mem_load, {
-        .opcode = msa3_opcode::mem_load,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::value,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::zero,
-        .slot3 = msa3_slot::operand2,
-    } },
+                                          .opcode = msa3_opcode::mem_load,
+                                          .role1 = operand_role::write_register,
+                                          .role2 = operand_role::value,
+                                          .role3 = operand_role::none,
+                                          .slot1 = msa3_slot::operand1,
+                                          .slot2 = msa3_slot::zero,
+                                          .slot3 = msa3_slot::operand2,
+                                      } },
     // レジスタのアドレス メモリアドレス用 読み出すレジスタ
     { "mem_store", mnemonic::mem_store, {
-        .opcode = msa3_opcode::mem_store,
-        .role1 = operand_role::value,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::zero,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand1,
-    } },
+                                            .opcode = msa3_opcode::mem_store,
+                                            .role1 = operand_role::value,
+                                            .role2 = operand_role::read_register,
+                                            .role3 = operand_role::none,
+                                            .slot1 = msa3_slot::zero,
+                                            .slot2 = msa3_slot::operand2,
+                                            .slot3 = msa3_slot::operand1,
+                                        } },
     // 書き込むメモリアドレス 上位4ビット レジスタのアドレス 読み出すストレージアドレス用
     { "sto_load", mnemonic::sto_load, {
-        .opcode = msa3_opcode::sto_load,
-        .role1 = operand_role::value,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::zero,
-        .slot2 = msa3_slot::operand1,
-        .slot3 = msa3_slot::operand2,
-    } },
+                                          .opcode = msa3_opcode::sto_load,
+                                          .role1 = operand_role::value,
+                                          .role2 = operand_role::read_register,
+                                          .role3 = operand_role::none,
+                                          .slot1 = msa3_slot::zero,
+                                          .slot2 = msa3_slot::operand1,
+                                          .slot3 = msa3_slot::operand2,
+                                      } },
     // レジスタのアドレス 書き込むストレージアドレス用 読み出すメモリアドレス 上位4ビット
     { "sto_store", mnemonic::sto_store, {
-        .opcode = msa3_opcode::sto_store,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::value,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::zero,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand1,
-    } },
+                                            .opcode = msa3_opcode::sto_store,
+                                            .role1 = operand_role::write_register,
+                                            .role2 = operand_role::value,
+                                            .role3 = operand_role::none,
+                                            .slot1 = msa3_slot::zero,
+                                            .slot2 = msa3_slot::operand2,
+                                            .slot3 = msa3_slot::operand1,
+                                        } },
     // 保存レジスタ インプットポート
     { "input", mnemonic::input, {
-        .opcode = msa3_opcode::input,
-        .role1 = operand_role::write_register,
-        .role2 = operand_role::value,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::operand1,
-        .slot2 = msa3_slot::zero,
-        .slot3 = msa3_slot::operand2,
-    } },
+                                    .opcode = msa3_opcode::input,
+                                    .role1 = operand_role::write_register,
+                                    .role2 = operand_role::value,
+                                    .role3 = operand_role::none,
+                                    .slot1 = msa3_slot::operand1,
+                                    .slot2 = msa3_slot::zero,
+                                    .slot3 = msa3_slot::operand2,
+                                } },
     // アウトプットポート 読み出すレジスタ
     { "output", mnemonic::output, {
-        .opcode = msa3_opcode::output,
-        .role1 = operand_role::value,
-        .role2 = operand_role::read_register,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::zero,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::operand1,
-    } },
+                                      .opcode = msa3_opcode::output,
+                                      .role1 = operand_role::value,
+                                      .role2 = operand_role::read_register,
+                                      .role3 = operand_role::none,
+                                      .slot1 = msa3_slot::zero,
+                                      .slot2 = msa3_slot::operand2,
+                                      .slot3 = msa3_slot::operand1,
+                                  } },
     // オペランドなし
     { "halt", mnemonic::halt, {
-        .opcode = msa3_opcode::halt,
-        .role1 = operand_role::none,
-        .role2 = operand_role::none,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::zero,
-        .slot2 = msa3_slot::zero,
-        .slot3 = msa3_slot::zero,
-    } },
+                                  .opcode = msa3_opcode::halt,
+                                  .role1 = operand_role::none,
+                                  .role2 = operand_role::none,
+                                  .role3 = operand_role::none,
+                                  .slot1 = msa3_slot::zero,
+                                  .slot2 = msa3_slot::zero,
+                                  .slot3 = msa3_slot::zero,
+                              } },
     // フラグ ジャンプするラベル
     // 分岐命令もオペコード15を共有する
     { "if", mnemonic::if_, {
-        .opcode = msa3_opcode::halt,
-        .role1 = operand_role::value,
-        .role2 = operand_role::value,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::branch,
-        .slot2 = msa3_slot::operand2,
-        .slot3 = msa3_slot::empty,
-    } },
+                               .opcode = msa3_opcode::halt,
+                               .role1 = operand_role::value,
+                               .role2 = operand_role::value,
+                               .role3 = operand_role::none,
+                               .slot1 = msa3_slot::branch,
+                               .slot2 = msa3_slot::operand2,
+                               .slot3 = msa3_slot::empty,
+                           } },
     // ジャンプするラベル
     // 2番目のスロットの8はジャンプを表す
     { "jump", mnemonic::jump, {
-        .opcode = msa3_opcode::halt,
-        .role1 = operand_role::value,
-        .role2 = operand_role::none,
-        .role3 = operand_role::none,
-        .slot1 = msa3_slot::eight,
-        .slot2 = msa3_slot::operand1,
-        .slot3 = msa3_slot::empty,
-    } },
+                                  .opcode = msa3_opcode::halt,
+                                  .role1 = operand_role::value,
+                                  .role2 = operand_role::none,
+                                  .role3 = operand_role::none,
+                                  .slot1 = msa3_slot::eight,
+                                  .slot2 = msa3_slot::operand1,
+                                  .slot3 = msa3_slot::empty,
+                              } },
     // ラベルとダミーはmsa3に変換しないためエンコーディングを使わない
     { "label", mnemonic::label, {} },
     { "dummy", mnemonic::dummy, {} },
@@ -302,10 +317,10 @@ struct branch_condition_info
 // 分岐条件の対応表
 // 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
 static const std::vector<branch_condition_info> branch_condition_table = {
-    { "z",  branch_condition::z,  "4" },  // ゼロフラグがオンの時
-    { "nz", branch_condition::nz, "6" },  // ゼロフラグがオフの時
-    { "c",  branch_condition::c,  "5" },  // キャリーフラグがオンの時
-    { "nc", branch_condition::nc, "7" },  // キャリーフラグがオフの時
+    { "z", branch_condition::z, "4" },   // ゼロフラグがオンの時
+    { "nz", branch_condition::nz, "6" }, // ゼロフラグがオフの時
+    { "c", branch_condition::c, "5" },   // キャリーフラグがオンの時
+    { "nc", branch_condition::nc, "7" }, // キャリーフラグがオフの時
 };
 
 // 文字列を分岐条件に変換する

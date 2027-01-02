@@ -17,7 +17,7 @@
 std::vector<std::string> lexer(std::vector<std::string> source_code)
 {
     // 出力するトークン変換後のコード
-	std::vector<std::string> lexer_ed;
+    std::vector<std::string> lexer_ed;
 
     // 1文字ずつ分割する
     std::vector<char> one_char;
@@ -29,8 +29,8 @@ std::vector<std::string> lexer(std::vector<std::string> source_code)
     std::string token = "";
 
     // トークンとして分割する文字
-    std::array<char, 15> token_trigger1 = { ',' , '+', '-' , '*' , '/' , '%' , '(' , ')' , '{' , '}' , '[' , ']' , '=' , '>' , '<' };
-    std::array<std::string, 4> token_trigger2 = { "==" , "!=" , ">=" , "<=" };
+    std::array<char, 15> token_trigger1 = { ',', '+', '-', '*', '/', '%', '(', ')', '{', '}', '[', ']', '=', '>', '<' };
+    std::array<std::string, 4> token_trigger2 = { "==", "!=", ">=", "<=" };
 
     // 溜まっているトークンを出力する
     auto flush_token = [&](int position)
@@ -83,7 +83,7 @@ std::vector<std::string> lexer(std::vector<std::string> source_code)
         {
             if (i + 1 < one_char.size())
             {
-                char two_char[] = {one_char[i], one_char[i + 1]};
+                char two_char[] = { one_char[i], one_char[i + 1] };
                 if (token_trigger2[j] == std::string(two_char, 2))
                 {
                     flush_token(i);

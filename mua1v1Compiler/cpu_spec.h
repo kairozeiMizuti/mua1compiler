@@ -13,33 +13,33 @@
 // CPU仕様
 struct cpu_spec
 {
-	// CPUのレジスタの総数
-	int register_count;
-	// アセンブラが管理するレジスタの数
-	// レジスタ管理のメモリアクセスに使う1つを引いた数
-	int managed_register_count;
-	// レジスタ管理のメモリアクセスに使用するレジスタの番地
-	int register_management_number;
-	// ROMに収まる命令の数
-	int rom_instruction_count;
-	// インプットポートの数
-	int input_port_count;
-	// アウトプットポートの数
-	int output_port_count;
-	// ジャンプアドレスのビット数
-	int jump_address_bits;
-	// データメモリ容量(バイト)
-	int data_memory_bytes;
-	// データのビット数
-	// 即値命令はデータ幅のビット数を2つの4ビットに分けて格納する
-	int data_width_bits;
+    // CPUのレジスタの総数
+    int register_count;
+    // アセンブラが管理するレジスタの数
+    // レジスタ管理のメモリアクセスに使う1つを引いた数
+    int managed_register_count;
+    // レジスタ管理のメモリアクセスに使用するレジスタの番地
+    int register_management_number;
+    // ROMに収まる命令の数
+    int rom_instruction_count;
+    // インプットポートの数
+    int input_port_count;
+    // アウトプットポートの数
+    int output_port_count;
+    // ジャンプアドレスのビット数
+    int jump_address_bits;
+    // データメモリ容量(バイト)
+    int data_memory_bytes;
+    // データのビット数
+    // 即値命令はデータ幅のビット数を2つの4ビットに分けて格納する
+    int data_width_bits;
 
-	// 即値命令で扱える最大値
-	// データ幅のビット数だけで表すため2つの4ビットに収まる
-	int immediate_max_value() const
-	{
-		return (1 << data_width_bits) - 1;
-	}
+    // 即値命令で扱える最大値
+    // データ幅のビット数だけで表すため2つの4ビットに収まる
+    int immediate_max_value() const
+    {
+        return (1 << data_width_bits) - 1;
+    }
 };
 
 // 実行中のコンパイルで使うCPU仕様

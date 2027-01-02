@@ -127,7 +127,8 @@ void writeCSV(const std::vector<std::string>& data, const std::filesystem::path&
 }
 
 
-int main(int argc, char* argv[]) try
+int main(int argc, char* argv[])
+try
 {
     // 引数: 入力ファイル.txt 出力ファイル.csv [--cpu-spec 仕様ファイル.ini]
     // 引数がなければ入力も出力もファイル選択ダイアログを使う

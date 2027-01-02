@@ -35,7 +35,7 @@ std::array<int, 4> four_bit_HEX_to_BIN(std::string hex)
         throw std::invalid_argument("4ビットの16進数として無効な値です。対象の値は " + hex + " です。");
     }
     // 上位ビットから順に1ビットずつ取り出す
-    return std::array<int, 4> { (value >> 3) & 1, (value >> 2) & 1, (value >> 1) & 1, value & 1 };
+    return std::array<int, 4>{ (value >> 3) & 1, (value >> 2) & 1, (value >> 1) & 1, value & 1 };
 }
 
 // 0~Fの16進数2桁から2進数8桁に変換する
