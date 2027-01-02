@@ -52,36 +52,8 @@ add_custom_command(TARGET mua1v1Compiler POST_BUILD
 enable_testing()
 add_test(NAME golden_test COMMAND golden_test)
 
-file(GLOB _llvm_bins
-    "$ENV{ProgramW6432}/Microsoft Visual Studio/2022/*/VC/Tools/Llvm/x64/bin"
-    "C:/Program Files (x86)/Microsoft Visual Studio/2022/*/VC/Tools/Llvm/x64/bin"
-)
-list(SORT _llvm_bins COMPARE NATURAL ORDER DESCENDING)
-set(_clang_format "")
-set(_clang_tidy "")
-if(_llvm_bins)
-    list(GET _llvm_bins 0 _llvm_bin)
-    find_program(_found_format NAMES clang-format HINTS "${_llvm_bin}" NO_DEFAULT_PATH)
-    if(_found_format)
-        set(_clang_format ${_found_format})
-    endif()
-    find_program(_found_tidy NAMES clang-tidy HINTS "${_llvm_bin}" NO_DEFAULT_PATH)
-    if(_found_tidy)
-        set(_clang_tidy ${_found_tidy})
-    endif()
-endif()
-if(NOT _clang_format)
-    find_program(_found_format2 NAMES clang-format)
-    if(_found_format2)
-        set(_clang_format ${_found_format2})
-    endif()
-endif()
-if(NOT _clang_tidy)
-    find_program(_found_tidy2 NAMES clang-tidy)
-    if(_found_tidy2)
-        set(_clang_tidy ${_found_tidy2})
-    endif()
-endif()
+find_program(_clang_format NAMES clang-format)
+find_program(_clang_tidy NAMES clang-tidy)
 
 file(GLOB _format_files CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/mua1v1Compiler/*.cpp"
@@ -110,17 +82,21 @@ else()
     message(WARNING "clang-format が見つかりませんでした。format ターゲットは作りません。")
 endif()
 
-file(GLOB _msvc_includes
-    "$ENV{ProgramW6432}/Microsoft Visual Studio/2022/*/VC/Tools/MSVC/*/include"
+get_filename_component(_cl_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+get_filename_component(_cl_dir "${_cl_dir}" DIRECTORY)
+get_filename_component(_cl_dir "${_cl_dir}" DIRECTORY)
+get_filename_component(_msvc_root "${_cl_dir}" DIRECTORY)
+set(_msvc_include "${_msvc_root}/include")
+find_path(_sdk_um_dir
+    NAMES windows.h
+    HINTS "C:/Program Files (x86)/Windows Kits/10/Include/${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}"
+    PATH_SUFFIXES um
+    NO_DEFAULT_PATH
 )
-list(SORT _msvc_includes COMPARE NATURAL ORDER DESCENDING)
-file(GLOB _sdk_includes
-    "C:/Program Files (x86)/Windows Kits/10/Include/*"
-)
-list(SORT _sdk_includes COMPARE NATURAL ORDER DESCENDING)
-if(_clang_tidy AND _msvc_includes AND _sdk_includes)
-    list(GET _msvc_includes 0 _msvc_include)
-    list(GET _sdk_includes 0 _sdk_include)
+if(_sdk_um_dir)
+    get_filename_component(_sdk_include "${_sdk_um_dir}" DIRECTORY)
+endif()
+if(_clang_tidy AND EXISTS "${_msvc_include}" AND _sdk_include)
     set(_tidy_flags
         --target=x86_64-pc-windows-msvc
         -std=c++20
