@@ -14,7 +14,7 @@
 
 #include <iostream>
 
-static std::string register_number(const std::vector<std::string>& registers, const std::string& variable)
+static std::string register_number(const register_file& registers, const std::string& variable)
 {
 	auto reg = std::find(registers.begin(), registers.end(), variable);
 	if (reg == registers.end())
@@ -24,225 +24,106 @@ static std::string register_number(const std::vector<std::string>& registers, co
 	return std::to_string(std::distance(registers.begin(), reg));
 }
 
-std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::vector<std::string>>> assemblyL2)
+std::vector<instruction> assemblerL2(std::vector<allocated_instruction> assemblyL2)
 {
-	// assemblyL2[][0]は命令、assemblyL2[][1]は実行前のレジスタ、assemblyL2[][2]は実行後のレジスタ
-	// 厳密には実行前のレジスタは命令の実行準備前のレジスタ、実行後のレジスタは命令の実行準備としてメモリアクセスを行った後のレジスタ
+	// 変換後のアセンブリL1を入れる
+	std::vector<instruction> complete_assemblyL1 = {};
 
-	// 変換後のassemblyL1を入れる
-	std::vector<std::vector<std::string>> complete_assemblyL1 = {};
+	// レジスタ管理のメモリアクセスに使用するレジスタの番地
+	const std::string management_register = std::to_string(15);
 
 	// 変数番号-1はゼロレジスタを意味するので全てのレジスタの配列の先頭に-1を追加する
+	// ゼロレジスタを含む15個のレジスタ的文件に組み立て直す
 	for (int i = 0; i < assemblyL2.size(); i++)
 	{
-		if (assemblyL2[i].size() < 3 || assemblyL2[i][1].size() != 14 || assemblyL2[i][2].size() != 14)
+		if (assemblyL2[i].before_exe_reg.size() != 14 || assemblyL2[i].after_exe_reg.size() != 14)
 		{
 			throw std::invalid_argument("レジスタの割り当て情報が無効です。");
 		}
-		check_instruction_size(assemblyL2[i][0]);
-		assemblyL2[i][1].insert(assemblyL2[i][1].begin(), "-1");
-		assemblyL2[i][2].insert(assemblyL2[i][2].begin(), "-1");
+		check_instruction_size(assemblyL2[i].inst);
+		// ゼロレジスタを先頭に挿入した15個のレジスタ文件を作る
+		register_file before = assemblyL2[i].before_exe_reg;
+		before.insert(before.begin(), "-1");
+		register_file after = assemblyL2[i].after_exe_reg;
+		after.insert(after.begin(), "-1");
+		assemblyL2[i].before_exe_reg = before;
+		assemblyL2[i].after_exe_reg = after;
 	}
 
 	// 変数番号が変化した場合は変数番号をメモリアドレスとしてメモリにアクセスしてレジスタの中身を書き換える
-	
+
 	for (int i = 0; i < assemblyL2.size(); i++)
 	{
-		// labelにジャンプした後メモリ読み出しが行われるようにするためにラベルだけここで追加する
-		if ("label" == assemblyL2[i][0][0])
+		// 命令のニーモニック
+		const mnemonic op = assemblyL2[i].inst.op;
+
+		// ラベルにジャンプした後メモリ読み出しが行われるようにするためにラベルだけここで追加する
+		if (mnemonic::label == op)
 		{
-			complete_assemblyL1.push_back(assemblyL2[i][0]);
+			complete_assemblyL1.push_back(assemblyL2[i].inst);
 		}
 
-		for (int j = 0; j < assemblyL2[i][1].size(); j++)
+		for (int j = 0; j < assemblyL2[i].before_exe_reg.size(); j++)
 		{
-			if (assemblyL2[i][1][j] != assemblyL2[i][2][j])
+			if (assemblyL2[i].before_exe_reg[j] != assemblyL2[i].after_exe_reg[j])
 			{
-				if ("" != assemblyL2[i][1][j])
+				if ("" != assemblyL2[i].before_exe_reg[j])
 				{
-					complete_assemblyL1.push_back({ "imm", "15", assemblyL2[i][1][j] });
-					complete_assemblyL1.push_back({ "mem_store", "15", std::to_string(j) });
+					complete_assemblyL1.push_back({ mnemonic::imm, { management_register, assemblyL2[i].before_exe_reg[j] } });
+					complete_assemblyL1.push_back({ mnemonic::mem_store, { management_register, std::to_string(j) } });
 				}
 			}
 		}
 		// 別のレジスタに値を再読み込みする前に、退避する値をすべて保存する
-		for (std::size_t j = 0; j < assemblyL2[i][2].size(); j++)
+		for (std::size_t j = 0; j < assemblyL2[i].after_exe_reg.size(); j++)
 		{
-			if (assemblyL2[i][1][j] != assemblyL2[i][2][j])
+			if (assemblyL2[i].before_exe_reg[j] != assemblyL2[i].after_exe_reg[j])
 			{
-				if ("" != assemblyL2[i][2][j])
+				if ("" != assemblyL2[i].after_exe_reg[j])
 				{
-					complete_assemblyL1.push_back({ "imm", "15", assemblyL2[i][2][j] });
-					complete_assemblyL1.push_back({ "mem_load", std::to_string(j), "15" });
+					complete_assemblyL1.push_back({ mnemonic::imm, { management_register, assemblyL2[i].after_exe_reg[j] } });
+					complete_assemblyL1.push_back({ mnemonic::mem_load, { std::to_string(j), management_register } });
 				}
 			}
 		}
 
 		// 命令の変数をレジスタのアドレスに変換しながらcomplete_assemblyL1に追加していく
 
-		if ("add" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			auto ope2 = register_number(assemblyL2[i][2], assemblyL2[i][0][3]);
-			complete_assemblyL1.push_back({
-				"add",
-				ope0,
-				ope1,
-				ope2,
-			});
-		}
-		else if ("sub" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			auto ope2 = register_number(assemblyL2[i][2], assemblyL2[i][0][3]);
-			complete_assemblyL1.push_back({
-				"sub",
-				ope0,
-				ope1,
-				ope2,
-			});
-		}
-		else if ("mul" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			auto ope2 = register_number(assemblyL2[i][2], assemblyL2[i][0][3]);
-			complete_assemblyL1.push_back({
-				"mul",
-				ope0,
-				ope1,
-				ope2,
-			});
-		}
-		else if ("div" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			auto ope2 = register_number(assemblyL2[i][2], assemblyL2[i][0][3]);
-			complete_assemblyL1.push_back({
-				"div",
-				ope0,
-				ope1,
-				ope2,
-			});
-		}
-		else if ("mod" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			auto ope2 = register_number(assemblyL2[i][2], assemblyL2[i][0][3]);
-			complete_assemblyL1.push_back({
-				"mod",
-				ope0,
-				ope1,
-				ope2,
-			});
-		}
-		else if ("nand" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			auto ope2 = register_number(assemblyL2[i][2], assemblyL2[i][0][3]);
-			complete_assemblyL1.push_back({
-				"nand",
-				ope0,
-				ope1,
-				ope2,
-				});
-		}
-		else if ("inc" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			complete_assemblyL1.push_back({
-				"inc",
-				ope0,
-				ope1,
-			});
-		}
-		else if ("dec" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			auto ope1 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			complete_assemblyL1.push_back({
-				"dec",
-				ope0,
-				ope1,
-			});
-		}
-		else if ("imm" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			complete_assemblyL1.push_back({
-				"imm",
-				ope0,
-				assemblyL2[i][0][2],
-			});
-		}
-		else if ("mem_load" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			complete_assemblyL1.push_back({
-				"mem_load",
-				ope0,
-				assemblyL2[i][0][2],
-			});
-		}
-		else if ("mem_store" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			complete_assemblyL1.push_back({
-				"mem_store",
-				assemblyL2[i][0][1],
-				ope0,
-			});
-		}
-		else if ("sto_load" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			complete_assemblyL1.push_back({
-				"sto_load",
-				assemblyL2[i][0][1],
-				ope0,
-			});
-		}
-		else if ("sto_store" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			complete_assemblyL1.push_back({
-				"sto_store",
-				ope0,
-				assemblyL2[i][0][2],
-			});
-		}
-		else if ("input" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][1]);
-			complete_assemblyL1.push_back({
-				"input",
-				ope0,
-				assemblyL2[i][0][2],
-			});
-		}
-		else if ("output" == assemblyL2[i][0][0])
-		{
-			auto ope0 = register_number(assemblyL2[i][2], assemblyL2[i][0][2]);
-			complete_assemblyL1.push_back({
-				"output",
-				assemblyL2[i][0][1],
-				ope0,
-			});
-		}
-		else if ("dummy" == assemblyL2[i][0][0])
+		// ダミー命令は追加しない
+		if (mnemonic::dummy == op)
 		{
 			continue;
 		}
-		else if ("label" != assemblyL2[i][0][0])
+		// ラベルは上で追加済み
+		if (mnemonic::label == op)
 		{
-			complete_assemblyL1.push_back(assemblyL2[i][0]);
+			continue;
 		}
+
+		// ニーモニックからエンコーディングを取り出す
+		const instruction_encoding encoding = *instruction_encoding_of(op);
+
+		// オペランドの役割ごとにレジスタ番号変換を適用しながら命令を組み立てる
+		instruction converted;
+		converted.op = op;
+		const std::array<operand_role, 3> roles = { encoding.role1, encoding.role2, encoding.role3 };
+		for (std::size_t j = 0; j < roles.size(); j++)
+		{
+			if (operand_role::none == roles[j])
+			{
+				continue;
+			}
+			// レジスタのオペランドはレジスタ番号に変換する
+			if (operand_role::value == roles[j])
+			{
+				converted.operands[j] = assemblyL2[i].inst.operands[j];
+			}
+			else
+			{
+				converted.operands[j] = register_number(assemblyL2[i].after_exe_reg, assemblyL2[i].inst.operands[j]);
+			}
+		}
+		complete_assemblyL1.push_back(converted);
 	}
 
 	/*	ジャンプ系の命令の場合は
@@ -253,14 +134,15 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 
 	for (int i = 0; i < complete_assemblyL1.size(); i++)
 	{
-		if ("if" == complete_assemblyL1[i][0])
+		const mnemonic op = complete_assemblyL1[i].op;
+		if (mnemonic::if_ == op)
 		{
 			// 条件用演算命令を入れる
-			std::vector<std::string> calculation_inst = {};
+			instruction calculation_inst;
 			// 条件用演算命令を探しに行く
 			for (int j = i - 1; j >= 0; j -= 2)
 			{
-				if ("mem_store" == complete_assemblyL1[j][0])
+				if (mnemonic::mem_store == complete_assemblyL1[j].op)
 				{
 					continue;
 				}
@@ -271,21 +153,21 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 					break;
 				}
 			}
-			if (calculation_inst.empty() || "sub" != calculation_inst[0])
+			if (mnemonic::dummy == calculation_inst.op || mnemonic::sub != calculation_inst.op)
 			{
 				throw std::runtime_error("分岐命令の前に比較命令がありません。");
 			}
 			// 条件用演算命令をジャンプ命令の1つ前に配置しなおす
 			complete_assemblyL1.insert(complete_assemblyL1.begin() + i - 1, calculation_inst);
 			// ジャンプアドレス用即値命令を条件用演算命令の1つ前に追加する
-			complete_assemblyL1.insert(complete_assemblyL1.begin() + i - 1, {"imm", "15", "0"});
+			complete_assemblyL1.insert(complete_assemblyL1.begin() + i - 1, { mnemonic::imm, { management_register, "0" } });
 			// 命令を追加した分iを調整する
 			i += 1;
 		}
-		else if ("jump" == complete_assemblyL1[i][0])
+		else if (mnemonic::jump == op)
 		{
 			// ジャンプアドレス用即値命令をjumpの1つ前に追加する
-			complete_assemblyL1.insert(complete_assemblyL1.begin() + i, { "imm", "15", "0" });
+			complete_assemblyL1.insert(complete_assemblyL1.begin() + i, { mnemonic::imm, { management_register, "0" } });
 			// 命令を追加した分iを調整する
 			i += 1;
 		}
@@ -293,11 +175,12 @@ std::vector<std::vector<std::string>> assemblerL2(std::vector<std::vector<std::v
 
 
 	std::cout << "ここからcomplete_assemblyL1の中身\n";
-	for (int i = 0; i < complete_assemblyL1.size(); i++)
+	for (const auto& inst : complete_assemblyL1)
 	{
-		for (int j = 0; j < complete_assemblyL1[i].size(); j++)
+		const std::vector<std::string> strings = strings_from_instruction(inst);
+		for (const auto& s : strings)
 		{
-			std::cout << complete_assemblyL1[i][j] << " ";
+			std::cout << s << " ";
 		}
 		std::cout << "\n";
 	}

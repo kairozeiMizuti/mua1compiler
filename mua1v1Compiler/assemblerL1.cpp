@@ -19,7 +19,7 @@ struct label_ROMaddress
 	int ROMaddress = 0;
 };
 
-std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assemblyL1)
+std::vector<std::string> assemblerL1(std::vector<instruction> assemblyL1)
 {
 	// 変換後のmsa3を入れる
 	std::vector<std::string> complete_msa3 = {};
@@ -30,112 +30,81 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 	// ラベルの番号と物理的なROMアドレスの対応表
 	std::vector<label_ROMaddress> label_ROMaddress_list = {};
 
-	// assemblyL1からラベルだけ分離してbefore_msa3に入れる
+	// ジャンプアドレス用のレジスタの番地
+	const std::string management_register = std::to_string(15);
+
+	// assemblyL1からラベルだけ分離して before_msa3に入れる
 	for (int i = 0; i < assemblyL1.size(); i++)
 	{
 		check_instruction_size(assemblyL1[i]);
-		if ("add" == assemblyL1[i][0])	// add 保存レジスタ 対象レジスタA 対象レジスタB
+		// 命令のニーモニック
+		const mnemonic op = assemblyL1[i].op;
+
+		// ラベルはラベルの対応表に登録する
+		if (mnemonic::label == op)
 		{
-			before_msa3.push_back({ "0", assemblyL1[i][1], assemblyL1[i][2], assemblyL1[i][3] });
+			label_ROMaddress_list.push_back({ assemblyL1[i].operands[0], static_cast<int>(before_msa3.size()) });
 		}
-		else if ("nand" == assemblyL1[i][0])	// nand 保存レジスタ 対象レジスタA 対象レジスタB
+		// ダミー命令はL2で除去されているためここには来ない
+		else if (mnemonic::dummy == op)
 		{
-			before_msa3.push_back({ "1", assemblyL1[i][1], assemblyL1[i][2], assemblyL1[i][3] });
+			throw std::invalid_argument("無効な命令です。対象の命令は " + mnemonic_to_string(op) + " です。");
 		}
-		else if ("sub" == assemblyL1[i][0])	// sub 保存レジスタ 対象レジスタA 対象レジスタB
+		// ニーモニックからエンコーディングを取り出し、エンコーディングごとにmsa3を作る
+		else
 		{
-			before_msa3.push_back({ "2", assemblyL1[i][1], assemblyL1[i][2], assemblyL1[i][3] });
-		}
-		else if ("mul" == assemblyL1[i][0])	// mul 保存レジスタ 対象レジスタA 対象レジスタB
-		{
-			before_msa3.push_back({ "3", assemblyL1[i][1], assemblyL1[i][2], assemblyL1[i][3] });
-		}
-		else if ("div" == assemblyL1[i][0])	// div 保存レジスタ 対象レジスタA 対象レジスタB
-		{
-			before_msa3.push_back({ "4", assemblyL1[i][1], assemblyL1[i][2], assemblyL1[i][3] });
-		}
-		else if ("mod" == assemblyL1[i][0])	// mod 保存レジスタ 対象レジスタA 対象レジスタB
-		{
-			before_msa3.push_back({ "5", assemblyL1[i][1], assemblyL1[i][2], assemblyL1[i][3] });
-		}
-		else if ("inc" == assemblyL1[i][0])	// inc 保存レジスタ 対象レジスタ
-		{
-			before_msa3.push_back({ "7", assemblyL1[i][1], assemblyL1[i][2], "0" });
-		}
-		else if ("dec" == assemblyL1[i][0])	// dec 保存レジスタ 対象レジスタ
-		{
-			before_msa3.push_back({ "7", assemblyL1[i][1], assemblyL1[i][2], "8" });
-		}
-		else if ("imm" == assemblyL1[i][0])	// imm 保存レジスタ 即値(0~255)
-		{
-			before_msa3.push_back({ "8", assemblyL1[i][1], std::to_string(std::stoi(assemblyL1[i][2]) / 16), std::to_string(std::stoi(assemblyL1[i][2]) % 16) });
-		}
-		else if ("mem_load" == assemblyL1[i][0])	// mem_load 保存レジスタ レジスタのアドレス(メモリアドレス用)
-		{
-			before_msa3.push_back({ "9", assemblyL1[i][1], "0", assemblyL1[i][2] });
-		}
-		else if ("mem_store" == assemblyL1[i][0])	// mem_store レジスタのアドレス(メモリアドレス用) 読み出すレジスタ
-		{
-			before_msa3.push_back({ "10", "0", assemblyL1[i][2], assemblyL1[i][1] });
-		}
-		else if ("sto_load" == assemblyL1[i][0])	// sto_load 書き込むメモリアドレス(上位4bit) レジスタのアドレス(読み出すストレージアドレス用)
-		{
-			before_msa3.push_back({ "11", "0", assemblyL1[i][1], assemblyL1[i][2] });
-		}
-		else if ("sto_store" == assemblyL1[i][0])	// sto_store レジスタのアドレス(書き込むストレージアドレス用) 読み出すメモリアドレス(上位4bit)
-		{
-			before_msa3.push_back({ "12", "0", assemblyL1[i][2], assemblyL1[i][1] });
-		}
-		else if ("input" == assemblyL1[i][0])	// input 保存レジスタ インプットポート
-		{
-			before_msa3.push_back({ "13", assemblyL1[i][1], "0", assemblyL1[i][2]});
-		}
-		else if ("output" == assemblyL1[i][0])	// output アウトプットポート 読み出すレジスタ
-		{
-			before_msa3.push_back({ "14", "0", assemblyL1[i][2], assemblyL1[i][1] });
-		}
-		else if ("halt" == assemblyL1[i][0])	// halt
-		{
-			before_msa3.push_back({ "15", "0", "0", "0" });
-		}
-		else if ("if" == assemblyL1[i][0])	// if フラグ ジャンプするラベル
-		{
-			if ("z" == assemblyL1[i][1])	// ゼロフラグがオンの時
-			{
-				before_msa3.push_back({ "15", "4", assemblyL1[i][2], "" });
-			}
-			else if ("nz" == assemblyL1[i][1])	// ゼロフラグがオフの時
-			{
-				before_msa3.push_back({ "15", "6", assemblyL1[i][2], "" });
-			}
-			else if ("c" == assemblyL1[i][1])	// キャリーフラグがオンの時
-			{
-				before_msa3.push_back({ "15", "5", assemblyL1[i][2], "" });
-			}
-			else if ("nc" == assemblyL1[i][1])	// キャリーフラグがオフの時
-			{
-				before_msa3.push_back({ "15", "7", assemblyL1[i][2], "" });
-			}
-			else
+			const instruction_encoding encoding = *instruction_encoding_of(op);
+
+			// 即値命令の即値は2番目のオペランドから取り出す
+			const int immediate = mnemonic::imm == op ? std::stoi(assemblyL1[i].operands[1]) : 0;
+			// if命令の分岐条件は1番目のオペランドから取り出す
+			const std::optional<branch_condition> condition = mnemonic::if_ == op ? branch_condition_from_string(assemblyL1[i].operands[0]) : std::nullopt;
+			if (mnemonic::if_ == op && !condition)
 			{
 				throw std::invalid_argument("分岐条件が無効です。");
 			}
+
+			// msa3のスロットごとに入れるものをエンコーディングから取り出す
+			const std::array<msa3_slot, 3> slots = { encoding.slot1, encoding.slot2, encoding.slot3 };
+			std::array<std::string, 4> msa3_instruction = { msa3_opcode_to_string(encoding.opcode), "", "", "" };
+			for (std::size_t j = 0; j < slots.size(); j++)
+			{
+				switch (slots[j])
+				{
+				case msa3_slot::zero:
+					msa3_instruction[j + 1] = "0";
+					break;
+				case msa3_slot::operand1:
+					msa3_instruction[j + 1] = assemblyL1[i].operands[0];
+					break;
+				case msa3_slot::operand2:
+					msa3_instruction[j + 1] = assemblyL1[i].operands[1];
+					break;
+				case msa3_slot::operand3:
+					msa3_instruction[j + 1] = assemblyL1[i].operands[2];
+					break;
+				case msa3_slot::eight:
+					msa3_instruction[j + 1] = "8";
+					break;
+				case msa3_slot::branch:
+					msa3_instruction[j + 1] = branch_condition_to_msa3(*condition);
+					break;
+				case msa3_slot::immediate_upper:
+					msa3_instruction[j + 1] = std::to_string(immediate / 16);
+					break;
+				case msa3_slot::immediate_lower:
+					msa3_instruction[j + 1] = std::to_string(immediate % 16);
+					break;
+				case msa3_slot::empty:
+					msa3_instruction[j + 1] = "";
+					break;
+				}
+			}
+			before_msa3.push_back(msa3_instruction);
 		}
-		else if ("jump" == assemblyL1[i][0])	// jump ジャンプするラベル
+		if (static_cast<int>(before_msa3.size()) > 3712)
 		{
-			before_msa3.push_back({ "15", "8", assemblyL1[i][1], "" });
-		}
-		else if ("label" == assemblyL1[i][0])	// label ラベル番号
-		{
-			label_ROMaddress_list.push_back({ assemblyL1[i][1], static_cast<int>(before_msa3.size()) });
-		}
-		else
-		{
-			throw std::invalid_argument("無効な命令です。対象の命令は " + assemblyL1[i][0] + " です。");
-		}
-		if (before_msa3.size() > 3712)
-		{
-			throw std::out_of_range("プログラムのサイズがROMのアドレス空間（3712命令）を超えています。");
+			throw std::out_of_range("プログラムのサイズがROMのアドレス空間（" + std::to_string(3712) + "命令）を超えています。");
 		}
 	}
 
@@ -152,15 +121,17 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 					// jump命令は1つ手前にあるジャンプアドレス用即値命令にアドレスを入れる
 					const int address = label_ROMaddress_list[j].ROMaddress;
 					const int imm = i - ("8" == before_msa3[i][1] ? 1 : 2);
-					if (imm < 0 || "8" != before_msa3[imm][0] || "15" != before_msa3[imm][1] ||
+					if (imm < 0 || "8" != before_msa3[imm][0] || management_register != before_msa3[imm][1] ||
 						address >= static_cast<int>(before_msa3.size()))
 					{
 						throw std::invalid_argument("ジャンプ先のアドレスまたはアドレスの読み込み命令が無効です。");
 					}
-					before_msa3[i][2] = std::to_string(address / 256);
-					before_msa3[i][3] = "15";	// ジャンプアドレス用のレジスタには15番地を使用
-					before_msa3[imm][2] = std::to_string(address / 16 % 16);
-					before_msa3[imm][3] = std::to_string(address % 16);
+					// ジャンプアドレスの下位は即値命令でレジスタ管理のレジスタに入れ、上位は分岐命令のオペランドに入れる
+					before_msa3[i][2] = std::to_string(address / (1 << 8));
+					before_msa3[i][3] = management_register;	// ジャンプアドレス用のレジスタにはレジスタ管理のレジスタを使用
+					const int address_low = address % (1 << 8);
+					before_msa3[imm][2] = std::to_string(address_low / 16);
+					before_msa3[imm][3] = std::to_string(address_low % 16);
 					break;
 				}
 			}
@@ -171,7 +142,7 @@ std::vector<std::string> assemblerL1(std::vector<std::vector<std::string>> assem
 		}
 	}
 
-	// before_msa3の0~15を0~Fに変換するなどしてcomplete_msa3に保存し結果をreturnする
+	// before_msa3の0~15を0~Fに変換するなどして complete_msa3に保存し結果をreturnする
 	for (int i = 0; i < before_msa3.size(); i++)
 	{
 		complete_msa3.push_back(

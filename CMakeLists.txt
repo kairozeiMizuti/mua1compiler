@@ -9,6 +9,7 @@ project(mua1compiler
 add_executable(mua1v1Compiler
     mua1v1Compiler/mua1Compiler.cpp
     mua1v1Compiler/lexer.cpp
+    mua1v1Compiler/parser.cpp
     mua1v1Compiler/compilerL1.cpp
     mua1v1Compiler/assemblerL3.cpp
     mua1v1Compiler/assemblerL2.cpp
@@ -21,8 +22,12 @@ add_executable(CREDJXXXVII_to_mcfunction
     CREDJXXXVII_to_mcfunction/CREDJXXXVII_to_mcfunction.cpp
 )
 
-foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction)
-    target_compile_features(${target} PRIVATE cxx_std_17)
+add_executable(golden_test
+    tests/golden_test.cpp
+)
+
+foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction golden_test)
+    target_compile_features(${target} PRIVATE cxx_std_20)
 
     if(MSVC)
         target_compile_options(${target} PRIVATE /utf-8)
@@ -36,3 +41,7 @@ foreach(target mua1v1Compiler CREDJXXXVII_to_mcfunction)
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
 endforeach()
+
+enable_testing()
+add_test(NAME golden_test COMMAND golden_test)
+
