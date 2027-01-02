@@ -19,7 +19,7 @@
 
 // CSVファイル読み込み
 // 引数のパスが空ならファイル選択ダイアログを使う
-bool readCSV(std::vector<std::string>& data, const std::filesystem::path& input_path)
+static bool readCSV(std::vector<std::string>& data, const std::filesystem::path& input_path)
 {
     std::ifstream file;
 
@@ -75,7 +75,7 @@ bool readCSV(std::vector<std::string>& data, const std::filesystem::path& input_
 
 // CSVファイル書き込み
 // 引数のパスが空なら保存先選択ダイアログを使う
-void writeCSV(const std::vector<std::string>& data, const std::filesystem::path& output_path)
+static void writeCSV(const std::vector<std::string>& data, const std::filesystem::path& output_path)
 {
     std::ofstream file;
 
@@ -119,12 +119,12 @@ void writeCSV(const std::vector<std::string>& data, const std::filesystem::path&
 }
 
 // stringがintに変換可能ならtrueを返す
-bool string_to_int_check(std::string str)
+static bool string_to_int_check(std::string str)
 {
     try
     {
         std::size_t pos = 0;
-        std::stoi(str, &pos);
+        static_cast<void>(std::stoi(str, &pos));
         return pos == str.size();
     }
     catch (const std::invalid_argument& e)
@@ -189,7 +189,7 @@ static std::optional<direction> parse_direction(const std::string& str)
 // 座標計算
 // 第1方向の軸が第1歩を、第2方向の軸が第2歩で進む
 // 第1方向と第2方向は異なる軸を指すためx座標とz座標のどちらを動かすかが一意に定まる
-std::array<int, 2> pos_calculation(int line_number, direction first_direction, int first_direction_limit, direction second_direction, int x_start, long long x_step_move, int z_start, long long z_step_move)
+static std::array<int, 2> pos_calculation(int line_number, direction first_direction, int first_direction_limit, direction second_direction, int x_start, long long x_step_move, int z_start, long long z_step_move)
 {
     int first_direction_step = line_number % first_direction_limit;
     int second_direction_step = line_number / first_direction_limit;
@@ -215,7 +215,7 @@ std::array<int, 2> pos_calculation(int line_number, direction first_direction, i
 }
 
 // string をカンマの所で別要素の array にする
-std::vector<std::string> comma_separate(std::string STR)
+static std::vector<std::string> comma_separate(std::string STR)
 {
     std::stringstream inst_STR(STR);
     std::string value;
@@ -262,7 +262,7 @@ static const std::vector<barrel_item_info> barrel_item_table = {
 };
 
 // 樽の中のアイテムの数を計算する
-std::string item_in_barrel(std::string signal_power)
+static std::string item_in_barrel(std::string signal_power)
 {
     for (const auto& info : barrel_item_table)
     {

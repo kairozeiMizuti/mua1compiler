@@ -42,7 +42,7 @@ const std::vector<sample> samples = {
 
 // UTF-8の文字列をワイド文字列に変換する
 // 日本語のパスをCreateProcessWに渡すために必要
-std::wstring utf8_to_wide(const std::string& str)
+static std::wstring utf8_to_wide(const std::string& str)
 {
     // 空文字列はそのまま返す
     if (str.empty())
@@ -66,7 +66,7 @@ struct process_result
 };
 
 // パイプで標準出力・標準エラーを受け取りながら子プロセスを実行する
-process_result run_process(const fs::path& exe, const std::vector<fs::path>& args, const fs::path& work_dir)
+static process_result run_process(const fs::path& exe, const std::vector<fs::path>& args, const fs::path& work_dir)
 {
     // コマンドラインを組み立てる
     // パスに空白が入っても壊れないように引用する
@@ -134,7 +134,7 @@ process_result run_process(const fs::path& exe, const std::vector<fs::path>& arg
 }
 
 // CRLFとLFの違いをテスト結果に影響させない
-std::string normalize(const std::string& data)
+static std::string normalize(const std::string& data)
 {
     std::string result;
     result.reserve(data.size());
@@ -151,7 +151,7 @@ std::string normalize(const std::string& data)
 }
 
 // ファイルを丸ごとバイト列として読み込む
-std::string read_file_bytes(const fs::path& path)
+static std::string read_file_bytes(const fs::path& path)
 {
     std::ifstream file(path, std::ios::binary);
     if (!file)
@@ -162,15 +162,15 @@ std::string read_file_bytes(const fs::path& path)
 }
 
 // 文字列をファイルに書き出す
-void write_file_bytes(const fs::path& path, const std::string& data)
+static void write_file_bytes(const fs::path& path, const std::string& data)
 {
     std::ofstream file(path, std::ios::binary);
-    file.write(data.data(), data.size());
+    file.write(data.data(), static_cast<std::streamsize>(data.size()));
 }
 
 // ファイルを行ごとに読み込む
 // 改行は取り除かれて各行は改行なしで格納される
-std::vector<std::string> read_lines(const fs::path& path)
+static std::vector<std::string> read_lines(const fs::path& path)
 {
     std::vector<std::string> lines;
     std::ifstream file(path);
@@ -184,7 +184,7 @@ std::vector<std::string> read_lines(const fs::path& path)
 
 // 行をファイルに書き出す
 // 行の区切りはLF
-void write_lines(const fs::path& path, const std::vector<std::string>& lines)
+static void write_lines(const fs::path& path, const std::vector<std::string>& lines)
 {
     std::ofstream file(path);
     for (const auto& line : lines)
@@ -194,7 +194,7 @@ void write_lines(const fs::path& path, const std::vector<std::string>& lines)
 }
 
 // 実行したexeの位置から遡ってリポジトリのルートを探す
-fs::path find_repo_root()
+static fs::path find_repo_root()
 {
     wchar_t module_path[MAX_PATH] = {};
     GetModuleFileNameW(nullptr, module_path, MAX_PATH);
@@ -212,7 +212,7 @@ fs::path find_repo_root()
 }
 
 // ビルドしたexeの場所を探す
-fs::path find_exe(const fs::path& repo_root, const std::string& name)
+static fs::path find_exe(const fs::path& repo_root, const std::string& name)
 {
     // ビルド方法によって出力先が変わるので順に探す
     const std::vector<std::string> candidates = { "build/bin/Release", "build/bin", "build/bin/Debug" };
@@ -231,7 +231,7 @@ fs::path find_exe(const fs::path& repo_root, const std::string& name)
 using artifacts = std::vector<std::pair<std::string, std::string>>;
 
 // 各サンプルを一時ディレクトリで実行して成果物を作る
-artifacts collect_artifacts(const sample& item, const fs::path& compiler, const fs::path& converter, const fs::path& repo_root)
+static artifacts collect_artifacts(const sample& item, const fs::path& compiler, const fs::path& converter, const fs::path& repo_root)
 {
     artifacts result;
 
@@ -303,7 +303,7 @@ artifacts collect_artifacts(const sample& item, const fs::path& compiler, const 
 }
 
 // ゴールデンを現在の出力で作り直す
-void update_golden(const fs::path& golden, const std::string& name, const artifacts& actual)
+static void update_golden(const fs::path& golden, const std::string& name, const artifacts& actual)
 {
     // 古いゴールデンをすべて消してから書き直す
     fs::remove_all(golden);
@@ -317,7 +317,7 @@ void update_golden(const fs::path& golden, const std::string& name, const artifa
 }
 
 // どこから違ったか一行目を表示する
-void report_difference(const std::string& name, const std::string& file_name, const std::string& actual, const std::string& expected)
+static void report_difference(const std::string& name, const std::string& file_name, const std::string& actual, const std::string& expected)
 {
     // 行ごとに進めて最初に違う行で止める
     std::istringstream actual_stream(actual);
@@ -340,7 +340,7 @@ void report_difference(const std::string& name, const std::string& file_name, co
 }
 
 // 実際の出力とゴールデンを比較する
-bool check_golden(const fs::path& golden, const std::string& name, const artifacts& actual)
+static bool check_golden(const fs::path& golden, const std::string& name, const artifacts& actual)
 {
     // ゴールデンディレクトリ内のファイルを相対パスで集める
     std::map<std::string, std::string> expected;

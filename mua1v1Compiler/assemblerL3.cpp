@@ -200,7 +200,7 @@ static void link_blocks(std::vector<assemblyL2_block>& asmL2_block_list)
 }
 
 // ブロック内のレジスタ割り当てを決定する
-void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double last_variable_maintain)
+static void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double last_variable_maintain)
 {
     // 1命令ずつ順番に命令とレジスタを見ていく
 
@@ -264,12 +264,12 @@ void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double
         std::vector<double> register_priority(g_cpu_spec.managed_register_count);
         for (std::size_t j = 0; j < register_priority.size(); j++)
         {
-            register_priority[j] = asmL2_block.instruction.size();
+            register_priority[j] = static_cast<double>(asmL2_block.instruction.size());
         }
 
         // この後の命令を見て優先度を調べる
 
-        for (int j = asmL2_block.instruction.size() - 1; j >= i; j--)
+        for (int j = static_cast<int>(asmL2_block.instruction.size()) - 1; j >= i; j--)
         {
             // 命令で使用する変数を調べる
 
@@ -316,7 +316,7 @@ void block_register_allocation_assemblerL3(assemblyL2_block& asmL2_block, double
 
         // 最後の変数の配置を維持しやすくする優先数値調整
 
-        const double retention = (2.0 * i - asmL2_block.instruction.size() + 1) * last_variable_maintain;
+        const double retention = (2.0 * i - static_cast<double>(asmL2_block.instruction.size()) + 1) * last_variable_maintain;
         for (int j = 0; j < asmL2_block.instruction.back().before_exe_reg.size(); j++)
         {
             if (asmL2_block.instruction[i].before_exe_reg[j] == asmL2_block.instruction.back().after_exe_reg[j] && "" != asmL2_block.instruction.back().after_exe_reg[j])
@@ -454,7 +454,7 @@ static void allocate_registers(std::vector<assemblyL2_block>& asmL2_block_list)
                     continue;
                 }
                 auto max_register_count = std::max_element(registers_content_list[k].register_match_count.begin(), registers_content_list[k].register_match_count.end());
-                int max_register_count_index = std::distance(registers_content_list[k].register_match_count.begin(), max_register_count);
+                int max_register_count_index = static_cast<int>(std::distance(registers_content_list[k].register_match_count.begin(), max_register_count));
                 asmL2_block_list[j].instruction[0].before_exe_reg[k] = registers_content_list[k].variable_number[max_register_count_index];
             }
         }

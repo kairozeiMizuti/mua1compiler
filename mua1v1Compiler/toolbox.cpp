@@ -13,7 +13,7 @@ bool string_to_int_check(std::string str)
     try
     {
         std::size_t pos = 0;
-        std::stoi(str, &pos);
+        static_cast<void>(std::stoi(str, &pos));
         return pos == str.size();
     }
     catch (const std::invalid_argument& e)

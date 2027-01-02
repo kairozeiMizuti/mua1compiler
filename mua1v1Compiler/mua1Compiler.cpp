@@ -18,7 +18,7 @@
 
 // CSVファイル読み込み
 // 引数のパスが空ならファイル選択ダイアログを使う
-bool readCode(std::vector<std::string>& data, const std::filesystem::path& input_path)
+static bool readCode(std::vector<std::string>& data, const std::filesystem::path& input_path)
 {
     std::ifstream file;
 
@@ -72,7 +72,7 @@ bool readCode(std::vector<std::string>& data, const std::filesystem::path& input
 }
 
 // エラーログ書き込み
-void writeERROR(const std::string error_mes)
+static void writeERROR(const std::string error_mes)
 {
     std::ofstream file("error_log.txt");
 
@@ -83,7 +83,7 @@ void writeERROR(const std::string error_mes)
 
 // CSVファイル書き込み
 // 引数のパスが空なら保存先選択ダイアログを使う
-void writeCSV(const std::vector<std::string>& data, const std::filesystem::path& output_path)
+static void writeCSV(const std::vector<std::string>& data, const std::filesystem::path& output_path)
 {
     std::ofstream file;
 

@@ -15,7 +15,7 @@
 #include "Header.h"
 
 // 0~Fを0000~1111に変換する
-std::array<int, 4> four_bit_HEX_to_BIN(std::string hex)
+static std::array<int, 4> four_bit_HEX_to_BIN(std::string hex)
 {
     // 16進数1桁を10進数の値にする
     int value = -1;
@@ -39,7 +39,7 @@ std::array<int, 4> four_bit_HEX_to_BIN(std::string hex)
 }
 
 // 0~Fの16進数2桁から2進数8桁に変換する
-std::array<int, 8> one_byte_HEX_to_BIN(std::array<std::string, 2> hex)
+static std::array<int, 8> one_byte_HEX_to_BIN(std::array<std::string, 2> hex)
 {
     std::array<int, 4> hi = four_bit_HEX_to_BIN(hex[0]);
     std::array<int, 4> low = four_bit_HEX_to_BIN(hex[1]);
@@ -49,7 +49,7 @@ std::array<int, 8> one_byte_HEX_to_BIN(std::array<std::string, 2> hex)
 
 
 // msa3命令をカンマで分割する
-std::vector<std::string> split_instruction(std::string instruction)
+static std::vector<std::string> split_instruction(std::string instruction)
 {
     std::stringstream inst_stream(instruction);
     std::string value;
@@ -76,7 +76,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
     output_data.push_back("2,2,32");
 
     // 出力する命令部分の行数
-    int output_line = input_data.size() / 2;
+    int output_line = static_cast<int>(input_data.size() / 2);
     if (1 == input_data.size() % 2)
     {
         output_line += 1;
@@ -96,7 +96,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
     {
         // 0始まりで偶数番目のmsa3命令をカンマで別要素の配列にする
 
-        std::vector<std::string> inst_vector = split_instruction(input_data[i * 2]);
+        std::vector<std::string> inst_vector = split_instruction(input_data[static_cast<std::size_t>(i) * 2]);
 
         // 0始まりで偶数番目のmsa3命令の上位8bitを barrel に書き込む
 
@@ -116,7 +116,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
         // 奇数番目の行が存在するか確認する
         if ((1 != input_data.size() % 2) || (output_line != i + 1))
         {
-            std::vector<std::string> inst_vector = split_instruction(input_data[i * 2 + 1]);
+            std::vector<std::string> inst_vector = split_instruction(input_data[static_cast<std::size_t>(i) * 2 + 1]);
 
             // 0始まりで奇数番目のmsa3命令の上位8bitを barrel に書き込む
 
