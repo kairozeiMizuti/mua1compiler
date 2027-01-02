@@ -23,72 +23,33 @@ bool string_to_int_check(std::string str)
     }
 }
 
+// 4ビットの10進数1文字と16進数1文字の対応
+struct four_bit_info
+{
+    // 10進数の文字列
+    const char* dec;
+    // 16進数の文字列
+    const char* hex;
+};
+
+// 0~15の10進数と16進数の対応表
+// 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
+static const std::vector<four_bit_info> four_bit_table = {
+    { "0", "0" }, { "1", "1" }, { "2", "2" }, { "3", "3" },
+    { "4", "4" }, { "5", "5" }, { "6", "6" }, { "7", "7" },
+    { "8", "8" }, { "9", "9" }, { "10", "A" }, { "11", "B" },
+    { "12", "C" }, { "13", "D" }, { "14", "E" }, { "15", "F" },
+};
+
 // 0~15を0~Fに変換する
 std::string four_bit_DEC_to_HEX(std::string dec)
 {
-    if ("0" == dec)
+    for (const auto& info : four_bit_table)
     {
-        return "0";
-    }
-    else if ("1" == dec)
-    {
-        return "1";
-    }
-    else if ("2" == dec)
-    {
-        return "2";
-    }
-    else if ("3" == dec)
-    {
-        return "3";
-    }
-    else if ("4" == dec)
-    {
-        return "4";
-    }
-    else if ("5" == dec)
-    {
-        return "5";
-    }
-    else if ("6" == dec)
-    {
-        return "6";
-    }
-    else if ("7" == dec)
-    {
-        return "7";
-    }
-    else if ("8" == dec)
-    {
-        return "8";
-    }
-    else if ("9" == dec)
-    {
-        return "9";
-    }
-    else if ("10" == dec)
-    {
-        return "A";
-    }
-    else if ("11" == dec)
-    {
-        return "B";
-    }
-    else if ("12" == dec)
-    {
-        return "C";
-    }
-    else if ("13" == dec)
-    {
-        return "D";
-    }
-    else if ("14" == dec)
-    {
-        return "E";
-    }
-    else if ("15" == dec)
-    {
-        return "F";
+        if (dec == info.dec)
+        {
+            return info.hex;
+        }
     }
     throw std::invalid_argument("4ビットの10進数として無効な値です。対象の値は " + dec + " です。");
 }
