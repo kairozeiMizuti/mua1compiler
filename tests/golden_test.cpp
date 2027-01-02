@@ -343,7 +343,7 @@ int main(int argc, char* argv[])
 	bool update = false;
 	for (int i = 1; i < argc; i++)
 	{
-		if ("--update" == argv[i])
+		if ("--update" == std::string(argv[i]))
 		{
 			update = true;
 		}
