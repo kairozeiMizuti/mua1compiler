@@ -229,72 +229,33 @@ std::vector<std::string> comma_separate(std::string STR)
     return v;
 }
 
+// 信号強度1個分の樽の中のアイテムの情報
+struct barrel_item_info
+{
+    // 信号強度の16進数1文字
+    const char* signal;
+    // 樽に入れるレッドストーンダストの個数
+    const char* item;
+};
+
+// 信号強度と樽の中のアイテムの数の対応表
+// 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
+static const std::vector<barrel_item_info> barrel_item_table = {
+    { "0", "0" },  { "1", "4" },  { "2", "8" },  { "3", "12" },
+    { "4", "17" }, { "5", "21" }, { "6", "25" }, { "7", "29" },
+    { "8", "34" }, { "9", "38" }, { "A", "42" }, { "B", "46" },
+    { "C", "51" }, { "D", "55" }, { "E", "60" }, { "F", "64" },
+};
+
 // 樽の中のアイテムの数を計算する
 std::string item_in_barrel(std::string signal_power)
 {
-    if ("0" == signal_power)
+    for (const auto& info : barrel_item_table)
     {
-        return "0";
-    }
-    else if ("1" == signal_power)
-    {
-        return "4";
-    }
-    else if ("2" == signal_power)
-    {
-        return "8";
-    }
-    else if ("3" == signal_power)
-    {
-        return "12";
-    }
-    else if ("4" == signal_power)
-    {
-        return "17";
-    }
-    else if ("5" == signal_power)
-    {
-        return "21";
-    }
-    else if ("6" == signal_power)
-    {
-        return "25";
-    }
-    else if ("7" == signal_power)
-    {
-        return "29";
-    }
-    else if ("8" == signal_power)
-    {
-        return "34";
-    }
-    else if ("9" == signal_power)
-    {
-        return "38";
-    }
-    else if ("A" == signal_power)
-    {
-        return "42";
-    }
-    else if ("B" == signal_power)
-    {
-        return "46";
-    }
-    else if ("C" == signal_power)
-    {
-        return "51";
-    }
-    else if ("D" == signal_power)
-    {
-        return "55";
-    }
-    else if ("E" == signal_power)
-    {
-        return "60";
-    }
-    else if ("F" == signal_power)
-    {
-        return "64";
+        if (signal_power == info.signal)
+        {
+            return info.item;
+        }
     }
     throw std::invalid_argument("信号強度が無効です。対象の値は " + signal_power + " です。");
 }
