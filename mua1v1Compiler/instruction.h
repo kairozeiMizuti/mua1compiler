@@ -139,6 +139,36 @@ enum class msa3_slot
 	empty,
 };
 
+// 1命令
+// ニーモニックと最大3個のオペランドを持つ
+// オペランドはレジスタ番号や値の文字列
+// 命令使われないオペランドは空文字
+struct instruction
+{
+	// ニーモニック
+	mnemonic op = mnemonic::dummy;
+	// オペランド 1番目 2番目 3番目
+	std::array<std::string, 3> operands = { "", "", "" };
+};
+
+// レジスタファイルの中身
+// レジスタ管理のメモリアクセスに使われるレジスタを除いた14個のレジスタ
+// 空のレジスタは空文字
+// 先頭にゼロレジスタの-1を挿入して15個として扱う場所もある
+using register_file = std::vector<std::string>;
+
+// レジスタ割り当て後の1命令
+// 命令本体と実行前後のレジスタの中身を持つ
+struct allocated_instruction
+{
+	// 命令本体
+	instruction inst = {};
+	// 命令の実行前のレジスタの中身
+	register_file before_exe_reg = {};
+	// 命令の実行後のレジスタの中身
+	register_file after_exe_reg = {};
+};
+
 // 1命令のエンコーディング
 // 1命令を1つの64ビット列として定義する
 //
@@ -218,5 +248,57 @@ inline void check_instruction_size(const std::vector<std::string>& instruction)
 	if (instruction.size() < required + 1)
 	{
 		throw std::invalid_argument("オペランドが不足しています。対象の命令は " + instruction[0] + " です。");
+	}
+}
+
+// 文字列の列から命令を組み立てる
+// 0番目がニーモニック 1番目以降がオペランド
+// オペランドは先頭から順に格納され最大3個
+inline instruction instruction_from_strings(const std::vector<std::string>& strings)
+{
+	instruction inst;
+	inst.op = mnemonic_from_string(strings[0]).value_or(mnemonic::dummy);
+	for (std::size_t i = 1; i < strings.size() && i <= 3; i++)
+	{
+		inst.operands[i - 1] = strings[i];
+	}
+	return inst;
+}
+
+// 命令を文字列の列に変換する
+// ニーモニックの次に埋まっているオペランドを順に並べる
+// 空のオペランドは並べないので文字列の列の形と一致する
+inline std::vector<std::string> strings_from_instruction(const instruction& inst)
+{
+	std::vector<std::string> strings = { mnemonic_to_string(inst.op) };
+	for (const std::string& operand : inst.operands)
+	{
+		if ("" == operand)
+		{
+			break;
+		}
+		strings.push_back(operand);
+	}
+	return strings;
+}
+
+// 命令のオペランドの数を確認する
+// オペランドは先頭から詰めて格納されるため空文字まで数える
+inline void check_instruction_size(const instruction& inst)
+{
+	// オペランドの数を調べる
+	const std::size_t required = instruction_operand_count(inst.op);
+	std::size_t present = 0;
+	for (const std::string& operand : inst.operands)
+	{
+		if ("" == operand)
+		{
+			break;
+		}
+		present += 1;
+	}
+	if (present < required)
+	{
+		throw std::invalid_argument("オペランドが不足しています。対象の命令は " + mnemonic_to_string(inst.op) + " です。");
 	}
 }
