@@ -15,82 +15,54 @@
 #include "Header.h"
 
 // 0~Fを0000~1111に変換する
-std::array<int, 4> four_bit_HEX_to_BIN(std::string hex)
+static std::array<int, 4> four_bit_HEX_to_BIN(std::string hex)
 {
-    if ("0" == hex)
+    // 16進数1桁を10進数の値にする
+    int value = -1;
+    if (1 == hex.size())
     {
-        return std::array<int, 4> { 0, 0, 0, 0 };
+        if ('0' <= hex[0] && hex[0] <= '9')
+        {
+            value = hex[0] - '0';
+        }
+        else if ('A' <= hex[0] && hex[0] <= 'F')
+        {
+            value = hex[0] - 'A' + 10;
+        }
     }
-    else if ("1" == hex)
+    if (-1 == value)
     {
-        return std::array<int, 4> { 0, 0, 0, 1 };
+        throw std::invalid_argument("4ビットの16進数として無効な値です。対象の値は " + hex + " です。");
     }
-    else if ("2" == hex)
-    {
-        return std::array<int, 4> { 0, 0, 1, 0 };
-    }
-    else if ("3" == hex)
-    {
-        return std::array<int, 4> { 0, 0, 1, 1 };
-    }
-    else if ("4" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 0, 0 };
-    }
-    else if ("5" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 0, 1 };
-    }
-    else if ("6" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 1, 0 };
-    }
-    else if ("7" == hex)
-    {
-        return std::array<int, 4> { 0, 1, 1, 1 };
-    }
-    else if ("8" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 0, 0 };
-    }
-    else if ("9" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 0, 1 };
-    }
-    else if ("A" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 1, 0 };
-    }
-    else if ("B" == hex)
-    {
-        return std::array<int, 4> { 1, 0, 1, 1 };
-    }
-    else if ("C" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 0, 0 };
-    }
-    else if ("D" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 0, 1 };
-    }
-    else if ("E" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 1, 0 };
-    }
-    else if ("F" == hex)
-    {
-        return std::array<int, 4> { 1, 1, 1, 1 };
-    }
-    throw std::invalid_argument("4ビットの16進数として無効な値です。対象の値は " + hex + " です。");
+    // 上位ビットから順に1ビットずつ取り出す
+    return std::array<int, 4>{ (value >> 3) & 1, (value >> 2) & 1, (value >> 1) & 1, value & 1 };
 }
 
 // 0~Fの16進数2桁から2進数8桁に変換する
-std::array<int, 8> one_byte_HEX_to_BIN(std::array<std::string, 2> hex)
+static std::array<int, 8> one_byte_HEX_to_BIN(std::array<std::string, 2> hex)
 {
     std::array<int, 4> hi = four_bit_HEX_to_BIN(hex[0]);
     std::array<int, 4> low = four_bit_HEX_to_BIN(hex[1]);
     std::array<int, 8> byte = { hi[0], hi[1], hi[2], hi[3], low[0], low[1], low[2], low[3] };
     return byte;
+}
+
+
+// msa3命令をカンマで分割する
+static std::vector<std::string> split_instruction(std::string instruction)
+{
+    std::stringstream inst_stream(instruction);
+    std::string value;
+    std::vector<std::string> inst_vector;
+    while (std::getline(inst_stream, value, ','))
+    {
+        inst_vector.push_back(value);
+    }
+    if (inst_vector.size() != 4 || instruction.back() == ',')
+    {
+        throw std::invalid_argument("機械語命令が無効です。");
+    }
+    return inst_vector;
 }
 
 
@@ -104,7 +76,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
     output_data.push_back("2,2,32");
 
     // 出力する命令部分の行数
-    int output_line = input_data.size() / 2;
+    int output_line = static_cast<int>(input_data.size() / 2);
     if (1 == input_data.size() % 2)
     {
         output_line += 1;
@@ -124,18 +96,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
     {
         // 0始まりで偶数番目のmsa3命令をカンマで別要素の配列にする
 
-        std::string instruction = input_data[i * 2];
-        std::stringstream inst_stream(instruction);
-        std::string value;
-        std::vector<std::string> inst_vector;
-        while (std::getline(inst_stream, value, ','))
-        {
-            inst_vector.push_back(value);
-        }
-        if (inst_vector.size() != 4 || instruction.back() == ',')
-        {
-            throw std::invalid_argument("機械語命令が無効です。");
-        }
+        std::vector<std::string> inst_vector = split_instruction(input_data[static_cast<std::size_t>(i) * 2]);
 
         // 0始まりで偶数番目のmsa3命令の上位8bitを barrel に書き込む
 
@@ -155,18 +116,7 @@ std::vector<std::string> msa3_to_CREDJXXXVII(std::vector<std::string> input_data
         // 奇数番目の行が存在するか確認する
         if ((1 != input_data.size() % 2) || (output_line != i + 1))
         {
-            std::string instruction = input_data[i * 2 + 1];
-            std::stringstream inst_stream(instruction);
-            std::string value;
-            std::vector<std::string> inst_vector;
-            while (std::getline(inst_stream, value, ','))
-            {
-                inst_vector.push_back(value);
-            }
-            if (inst_vector.size() != 4 || instruction.back() == ',')
-            {
-                throw std::invalid_argument("機械語命令が無効です。");
-            }
+            std::vector<std::string> inst_vector = split_instruction(input_data[static_cast<std::size_t>(i) * 2 + 1]);
 
             // 0始まりで奇数番目のmsa3命令の上位8bitを barrel に書き込む
 

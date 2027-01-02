@@ -3,13 +3,13 @@
 // 0~Fのcsvで書かれたCREDJXXXVIIのプログラムを樽として設置できるmcfunctionファイルに変換します
 
 
-
 #include <iostream>
 #include <fstream>
 #include <string>
 #include <vector>
 #include <filesystem>
 #include <array>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <climits>
@@ -18,30 +18,40 @@
 #include <commdlg.h>
 
 // CSVファイル読み込み
-bool readCSV(std::vector<std::string>& data)
+// 引数のパスが空ならファイル選択ダイアログを使う
+static bool readCSV(std::vector<std::string>& data, const std::filesystem::path& input_path)
 {
-    wchar_t filename[MAX_PATH] = L"msa3_program.csv";
-
-    OPENFILENAMEW dialog{};
-    dialog.lStructSize = sizeof(dialog);
-    dialog.lpstrFile = filename;
-    dialog.nMaxFile = MAX_PATH;
-    dialog.lpstrFilter = L"CSVファイル (*.csv)\0*.csv\0";
-    dialog.Flags = OFN_FILEMUSTEXIST;
-
-    // ファイル選択
-    if (!GetOpenFileNameW(&dialog))
-    {
-        if (CommDlgExtendedError() != 0)
-        {
-            throw std::runtime_error("ファイルの選択に失敗しました。");
-        }
-        return false;
-    }
-
-    // ファイルを開く
     std::ifstream file;
-    file.open(filename);
+
+    if (input_path.empty())
+    {
+        wchar_t filename[MAX_PATH] = L"msa3_program.csv";
+
+        OPENFILENAMEW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        dialog.lpstrFile = filename;
+        dialog.nMaxFile = MAX_PATH;
+        dialog.lpstrFilter = L"CSVファイル (*.csv)\0*.csv\0";
+        dialog.Flags = OFN_FILEMUSTEXIST;
+
+        // ファイル選択
+        if (!GetOpenFileNameW(&dialog))
+        {
+            if (CommDlgExtendedError() != 0)
+            {
+                throw std::runtime_error("ファイルの選択に失敗しました。");
+            }
+            return false;
+        }
+
+        // ファイルを開く
+        file.open(filename);
+    }
+    else
+    {
+        // ファイルを開く
+        file.open(input_path);
+    }
 
     if (!file.is_open())
     {
@@ -64,27 +74,37 @@ bool readCSV(std::vector<std::string>& data)
 
 
 // CSVファイル書き込み
-void writeCSV(const std::vector<std::string>& data)
+// 引数のパスが空なら保存先選択ダイアログを使う
+static void writeCSV(const std::vector<std::string>& data, const std::filesystem::path& output_path)
 {
-    wchar_t filename[MAX_PATH] = L"romcode.mcfunction";
-
-    OPENFILENAMEW dialog{};
-    dialog.lStructSize = sizeof(dialog);
-    dialog.lpstrFile = filename;
-    dialog.nMaxFile = MAX_PATH;
-    dialog.lpstrFilter = L"mcfunctionファイル (*.mcfunction)\0*.mcfunction\0";
-    dialog.lpstrDefExt = L"mcfunction";
-    dialog.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
-
-    // 保存先選択
-    if (!GetSaveFileNameW(&dialog))
-    {
-        return;
-    }
-
-    // ファイルを開く
     std::ofstream file;
-    file.open(filename);
+
+    if (output_path.empty())
+    {
+        wchar_t filename[MAX_PATH] = L"romcode.mcfunction";
+
+        OPENFILENAMEW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        dialog.lpstrFile = filename;
+        dialog.nMaxFile = MAX_PATH;
+        dialog.lpstrFilter = L"mcfunctionファイル (*.mcfunction)\0*.mcfunction\0";
+        dialog.lpstrDefExt = L"mcfunction";
+        dialog.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
+
+        // 保存先選択
+        if (!GetSaveFileNameW(&dialog))
+        {
+            return;
+        }
+
+        // ファイルを開く
+        file.open(filename);
+    }
+    else
+    {
+        // ファイルを開く
+        file.open(output_path);
+    }
 
     if (!file.is_open())
     {
@@ -99,85 +119,103 @@ void writeCSV(const std::vector<std::string>& data)
 }
 
 // stringがintに変換可能ならtrueを返す
-bool string_to_int_check(std::string str)
+static bool string_to_int_check(std::string str)
 {
-    try {
+    try
+    {
         std::size_t pos = 0;
-        std::stoi(str, &pos);
+        static_cast<void>(std::stoi(str, &pos));
         return pos == str.size();
     }
-    catch (const std::invalid_argument& e) {
+    catch (const std::invalid_argument& e)
+    {
         return false;
     }
-    catch (const std::out_of_range& e) {
+    catch (const std::out_of_range& e)
+    {
         return false;
     }
 }
 
+// ROMの配置の軸
+enum class axis
+{
+    x,
+    z,
+};
+
+// ROMを伸ばす方向
+// 軸と向き(+1または-1)で表す
+struct direction
+{
+    // 伸びる軸
+    axis a = axis::x;
+    // 伸びる向き +1 または -1
+    int sign = 1;
+};
+
+// 方向の文字列を軸と向きに変換する
+// "+X"や"-Z"の形でなければnullopt
+static std::optional<direction> parse_direction(const std::string& str)
+{
+    if (2 != str.size())
+    {
+        return std::nullopt;
+    }
+    int sign = 0;
+    if ('+' == str[0])
+    {
+        sign = 1;
+    }
+    else if ('-' == str[0])
+    {
+        sign = -1;
+    }
+    else
+    {
+        return std::nullopt;
+    }
+    if ('X' == str[1])
+    {
+        return direction{ axis::x, sign };
+    }
+    if ('Z' == str[1])
+    {
+        return direction{ axis::z, sign };
+    }
+    return std::nullopt;
+}
+
 // 座標計算
-std::array<int, 2> pos_calculation(int line_number, std::string first_direction, int first_direction_limit, std::string second_direction, int x_start, long long x_step_move, int z_start, long long z_step_move)
+// 第1方向の軸が第1歩を、第2方向の軸が第2歩で進む
+// 第1方向と第2方向は異なる軸を指すためx座標とz座標のどちらを動かすかが一意に定まる
+static std::array<int, 2> pos_calculation(int line_number, direction first_direction, int first_direction_limit, direction second_direction, int x_start, long long x_step_move, int z_start, long long z_step_move)
 {
     int first_direction_step = line_number % first_direction_limit;
     int second_direction_step = line_number / first_direction_limit;
     long long x_pos = 0;
     long long z_pos = 0;
-    if ("+X" == first_direction)
+    // 第1方向の軸がxならxを第1歩で、zならzを第1歩で進める
+    // もう片方の軸は第2方向の向きで第2歩分進める
+    if (axis::x == first_direction.a)
     {
-        x_pos = x_start + x_step_move * first_direction_step;
-        if ("+Z" == second_direction)
-        {
-            z_pos = z_start + z_step_move * second_direction_step;
-        }
-        else if ("-Z" == second_direction)
-        {
-            z_pos = z_start - z_step_move * second_direction_step;
-        }
+        x_pos = x_start + x_step_move * first_direction.sign * first_direction_step;
+        z_pos = z_start + z_step_move * second_direction.sign * second_direction_step;
     }
-    else if ("-X" == first_direction)
+    else
     {
-        x_pos = x_start - x_step_move * first_direction_step;
-        if ("+Z" == second_direction)
-        {
-            z_pos = z_start + z_step_move * second_direction_step;
-        }
-        else if ("-Z" == second_direction)
-        {
-            z_pos = z_start - z_step_move * second_direction_step;
-        }
-    }
-    else if ("+Z" == first_direction)
-    {
-        z_pos = z_start + z_step_move * first_direction_step;
-        if ("+X" == second_direction)
-        {
-            x_pos = x_start + x_step_move * second_direction_step;
-        }
-        else if ("-X" == second_direction)
-        {
-            x_pos = x_start - x_step_move * second_direction_step;
-        }
-    }
-    else if ("-Z" == first_direction)
-    {
-        z_pos = z_start - z_step_move * first_direction_step;
-        if ("+X" == second_direction)
-        {
-            x_pos = x_start + x_step_move * second_direction_step;
-        }
-        else if ("-X" == second_direction)
-        {
-            x_pos = x_start - x_step_move * second_direction_step;
-        }
+        z_pos = z_start + z_step_move * first_direction.sign * first_direction_step;
+        x_pos = x_start + x_step_move * second_direction.sign * second_direction_step;
     }
     if (x_pos < INT_MIN || x_pos > INT_MAX || z_pos < INT_MIN || z_pos > INT_MAX)
     {
         throw std::out_of_range("ROMの配置座標が範囲外です。");
     }
-    return std::array<int, 2> {static_cast<int>(x_pos), static_cast<int>(z_pos)};
+    return std::array<int, 2>{ static_cast<int>(x_pos), static_cast<int>(z_pos) };
 }
 
 // string をカンマの所で別要素の array にする
-std::vector<std::string> comma_separate(std::string STR)
+static std::vector<std::string> comma_separate(std::string STR)
 {
     std::stringstream inst_STR(STR);
     std::string value;
@@ -193,83 +231,73 @@ std::vector<std::string> comma_separate(std::string STR)
     return v;
 }
 
-// 樽の中のアイテムの数を計算する
-std::string item_in_barrel(std::string signal_power)
+// 信号強度1個分の樽の中のアイテムの情報
+struct barrel_item_info
 {
-    if ("0" == signal_power)
+    // 信号強度の16進数1文字
+    const char* signal;
+    // 樽に入れるレッドストーンダストの個数
+    const char* item;
+};
+
+// 信号強度と樽の中のアイテムの数の対応表
+// 実行時に構築するため現在はコード内蔵だが将来は外部ファイルから読み込める
+static const std::vector<barrel_item_info> barrel_item_table = {
+    { "0", "0" },
+    { "1", "4" },
+    { "2", "8" },
+    { "3", "12" },
+    { "4", "17" },
+    { "5", "21" },
+    { "6", "25" },
+    { "7", "29" },
+    { "8", "34" },
+    { "9", "38" },
+    { "A", "42" },
+    { "B", "46" },
+    { "C", "51" },
+    { "D", "55" },
+    { "E", "60" },
+    { "F", "64" },
+};
+
+// 樽の中のアイテムの数を計算する
+static std::string item_in_barrel(std::string signal_power)
+{
+    for (const auto& info : barrel_item_table)
     {
-        return "0";
-    }
-    else if ("1" == signal_power)
-    {
-        return "4";
-    }
-    else if ("2" == signal_power)
-    {
-        return "8";
-    }
-    else if ("3" == signal_power)
-    {
-        return "12";
-    }
-    else if ("4" == signal_power)
-    {
-        return "17";
-    }
-    else if ("5" == signal_power)
-    {
-        return "21";
-    }
-    else if ("6" == signal_power)
-    {
-        return "25";
-    }
-    else if ("7" == signal_power)
-    {
-        return "29";
-    }
-    else if ("8" == signal_power)
-    {
-        return "34";
-    }
-    else if ("9" == signal_power)
-    {
-        return "38";
-    }
-    else if ("A" == signal_power)
-    {
-        return "42";
-    }
-    else if ("B" == signal_power)
-    {
-        return "46";
-    }
-    else if ("C" == signal_power)
-    {
-        return "51";
-    }
-    else if ("D" == signal_power)
-    {
-        return "55";
-    }
-    else if ("E" == signal_power)
-    {
-        return "60";
-    }
-    else if ("F" == signal_power)
-    {
-        return "64";
+        if (signal_power == info.signal)
+        {
+            return info.item;
+        }
     }
     throw std::invalid_argument("信号強度が無効です。対象の値は " + signal_power + " です。");
 }
 
 
 // メイン処理
-int main() try
+int main(int argc, char* argv[])
+try
 {
+    // 引数: 入力ファイル.csv 出力ファイル.mcfunction
+    // 引数なしならファイル選択ダイアログを使う
+    std::filesystem::path input_path;
+    std::filesystem::path output_path;
+    if (0 < argc)
+    {
+        // CLIモードでは入出力パスを必ず明示する
+        if (3 != argc)
+        {
+            std::cerr << "使い方: CREDJXXXVII_to_mcfunction.exe 入力ファイル.csv 出力ファイル.mcfunction\n";
+            return 1;
+        }
+        input_path = argv[1];
+        output_path = argv[2];
+    }
+
     // CSV読み込み
     std::vector<std::string> input_data;
-    if (!readCSV(input_data))
+    if (!readCSV(input_data, input_path))
     {
         return 0;
     }
@@ -308,11 +336,7 @@ int main() try
     }
     for (int i = 0; i < 2; i++)
     {
-        if ("+X" == HEADER1[i] || "-X" == HEADER1[i] || "+Z" == HEADER1[i] || "-Z" == HEADER1[i])
-        {
-            continue;
-        }
-        else
+        if (!parse_direction(HEADER1[i]))
         {
             throw std::invalid_argument("方向の指定が無効です。");
         }
@@ -339,11 +363,12 @@ int main() try
     int z_start_pos = std::stoi(HEADER0[2]);
 
     // 最初に伸ばす方角
-    std::string first_direction = HEADER1[0];
+    // 上の検証ですでに有効な方向のみ
+    direction first_direction = *parse_direction(HEADER1[0]);
 
     // 折り返す方角
-    std::string second_direction = HEADER1[1];
-    if (first_direction[1] == second_direction[1])
+    direction second_direction = *parse_direction(HEADER1[1]);
+    if (first_direction.a == second_direction.a)
     {
         throw std::invalid_argument("ROMの配置方向には異なる軸を指定してください。");
     }
@@ -412,8 +437,8 @@ int main() try
     }
 
 
-    // CSV保存
-    writeCSV(output_data);
+    // 出力保存
+    writeCSV(output_data, output_path);
 
     return 0;
 }
