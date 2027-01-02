@@ -9,6 +9,7 @@ project(mua1compiler
 add_executable(mua1v1Compiler
     mua1v1Compiler/mua1Compiler.cpp
     mua1v1Compiler/lexer.cpp
+    mua1v1Compiler/parser.cpp
     mua1v1Compiler/compilerL1.cpp
     mua1v1Compiler/assemblerL3.cpp
     mua1v1Compiler/assemblerL2.cpp
