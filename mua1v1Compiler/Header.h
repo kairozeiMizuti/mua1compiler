@@ -12,9 +12,6 @@
 
 std::vector<std::string> lexer(std::vector<std::string>);
 
-std::vector<std::string> assembler(std::vector<std::vector<std::string>>);
-
-
 std::vector<instruction> compilerL1(std::vector<std::string>, std::string&);
 
 std::vector<std::string> assemblerL1(std::vector<instruction>);
